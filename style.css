@@ -1504,3 +1504,344 @@ body.theme-sololeveling .anime-particles span {
   25% { opacity: 1; box-shadow: inset 0 0 75px 14px var(--impact-col, #c084fc); }
   100% { opacity: 0; box-shadow: inset 0 0 140px 0 transparent; }
 }
+
+/* ==========================================================================
+   MOBILE-FIRST 60FPS ZERO-LAG & FULL-QUALITY WALLPAPER OVERRIDES
+   ========================================================================== */
+button, .btn, .adv-pick-card, .bento-quick-pill, .nav button, .fab-btn {
+  touch-action: manipulation;
+}
+
+/* Crisp, native mobile full-quality wallpaper rendering (no Ken Burns zoom blur!) */
+.anime-bg-slide {
+  inset: 0 !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  filter: none !important;
+  animation: none !important;
+  will-change: opacity;
+  transform: translateZ(0);
+}
+.anime-bg-slide.active {
+  opacity: var(--anime-bg-opacity, 0.36) !important;
+}
+
+/* Cleaner vignette so full-quality artwork stays sharp & vibrant */
+.anime-bg-vignette {
+  background:
+    linear-gradient(180deg, rgba(4, 3, 10, 0.48) 0%, rgba(4, 3, 10, 0.16) 40%, rgba(4, 3, 10, 0.72) 100%) !important;
+}
+
+/* Hide heavy blurred ambient orbs when an anime wallpaper is active (huge mobile FPS boost) */
+body[data-anime-theme="true"] .ambient-bg {
+  display: none !important;
+}
+
+/* Remove heavy GPU-killing 140vmax spinning blur ring & impact edge flash */
+.anime-aura-ring,
+#impactRippleOverlay.anime-impact-flash {
+  display: none !important;
+  animation: none !important;
+}
+
+/* Lightweight 60fps particles (keep only 6 crisp particles, no blur filter) */
+.anime-particles span:nth-child(n+7) {
+  display: none !important;
+}
+.anime-particles span {
+  filter: none !important;
+  box-shadow: 0 0 6px var(--vfx-c1, #c084fc) !important;
+}
+
+/* Mobile-first responsive sizing & fast GPU glassmorphism (10px blur instead of 28-30px) */
+.glass {
+  backdrop-filter: blur(10px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+.jumbotron {
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+}
+.nav {
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+}
+.modal {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+.modal-content {
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+.orb {
+  filter: blur(55px) !important;
+  animation-duration: 24s !important;
+}
+
+@media (max-width: 520px) {
+  .app {
+    max-width: 100% !important;
+    padding-left: 11px !important;
+    padding-right: 11px !important;
+  }
+  .nav {
+    width: calc(100% - 18px) !important;
+    max-width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   PC WIDE-SCREEN WALLPAPER FIX (Prevents Zoom/Blur on Desktop, Keeps Mobile Sharp)
+   ========================================================================== */
+@media (min-width: 768px) {
+  .anime-bg-slide {
+    background-size: contain !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+  }
+}
+
+/* ==========================================================================
+   PRO PLAYER RANKINGS • TOP 3 PODIUM & PROGRESS BARS
+   ========================================================================== */
+.leader-podium-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.16fr 1fr;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+.podium-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 12px 6px 10px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.16s ease, border-color 0.2s ease;
+}
+.podium-card:active { transform: scale(0.95); }
+.podium-card.rank-1 {
+  padding-top: 15px;
+  padding-bottom: 13px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(155deg, rgba(245, 197, 66, 0.22) 0%, rgba(16, 18, 32, 0.88) 65%);
+  box-shadow: 0 14px 34px rgba(245, 197, 66, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.podium-card.rank-2 {
+  border-color: rgba(203, 213, 225, 0.45);
+}
+.podium-card.rank-3 {
+  border-color: rgba(217, 119, 6, 0.48);
+}
+.podium-crown {
+  font-size: 16px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.podium-name {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fff;
+  margin-top: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.podium-val {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--gold);
+  margin-top: 2px;
+  line-height: 1.1;
+}
+.podium-sub {
+  font-size: 7.5px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.leader-pro-row {
+  padding: 10px 11px;
+  background: var(--pill-bg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  margin-bottom: 7px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.leader-pro-row:active { transform: scale(0.97); }
+.leader-pro-row:hover { border-color: var(--gold); background: rgba(255, 255, 255, 0.08); }
+.leader-rank-pill {
+  min-width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.leader-bar-track {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.leader-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--gold), var(--cyan));
+}
+
+/* GLOBAL MAINTENANCE OVERLAY */
+.system-gate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 29200;
+  background: radial-gradient(circle at center, rgba(16, 20, 38, 0.96), rgba(3, 4, 8, 0.99));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.system-gate-card {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  background: var(--card);
+  border: 1.5px solid rgba(245, 197, 66, 0.45);
+  border-radius: 26px;
+  padding: 26px 20px;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.9), var(--specular);
+}
+
+/* ==========================================================================
+   V4 PRO POLISH • COMPACT HOME HERO & ADVANCED LEADERBOARD TAB SCROLLER
+   ========================================================================== */
+.hero-compact-card {
+  padding: 13px 14px !important;
+  border-radius: 22px !important;
+}
+.hero-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.hero-brand-inline {
+  margin: 5px 0 0 !important;
+  font-size: 23px !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.6px !important;
+}
+.bento-hero-compact {
+  margin-top: 10px !important;
+  gap: 8px !important;
+}
+.bento-hero-compact .bento-mini-tile {
+  padding: 8px 10px !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.065), rgba(8, 10, 18, 0.55)) !important;
+  transition: transform 0.16s ease, border-color 0.2s ease;
+}
+.bento-hero-compact .bento-mini-tile:active {
+  transform: scale(0.96);
+}
+.bento-tile-gold {
+  border-color: rgba(245, 197, 66, 0.28) !important;
+}
+.bento-tile-cyan {
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+.bento-hero-compact .bento-mini-label {
+  font-size: 7.5px !important;
+  letter-spacing: 0.7px !important;
+}
+.bento-hero-compact .bento-mini-val {
+  font-size: 18px !important;
+  margin-top: 2px;
+}
+.bento-ico-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.bento-ico-badge.gold {
+  background: rgba(245, 197, 66, 0.16);
+  border: 1px solid rgba(245, 197, 66, 0.35);
+}
+.bento-ico-badge.cyan {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+/* Smooth Horizontal Scrollable Leaderboard Stat Menu */
+.leader-tab-shell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tab-scroll-arrow {
+  width: 26px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--gold);
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, transform 0.14s ease;
+}
+.tab-scroll-arrow:active {
+  transform: scale(0.9);
+  background: rgba(245, 197, 66, 0.2);
+}
+.leader-stat-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto !important;
+  overflow-y: hidden;
+  padding: 2px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x !important;
+  scroll-behavior: smooth;
+  scroll-snap-type: x proximity;
+}
+.leader-stat-tabs .btn {
+  flex: 0 0 auto;
+  border-radius: 99px;
+  padding: 7px 11px;
+  font-size: 10px;
+  touch-action: pan-x !important;
+  scroll-snap-align: center;
+}

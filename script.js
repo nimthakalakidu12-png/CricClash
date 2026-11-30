@@ -24,7 +24,7 @@ try {
 } catch (e) {}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', animeOpacity: 24, animeVfx: true, animeWallpapers: {} };
+var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', animeOpacity: 36, animeVfx: true, animeWallpapers: {} };
 var APP_THEMES = ['oled', 'ipl', 'turf', 'cyber', 'crimson', 'matrix', 'jjk', 'demonslayer', 'naruto', 'aot', 'sololeveling'];
 var PAGE_ORDER = ['home', 'profiles', 'leader', 'league', 'trophy', 'settings'];
 var lastPageIndex = 0;
@@ -440,14 +440,8 @@ function triggerAnimeImpactFlash(type) {
 }
 
 function triggerImpactEffect(type) {
-    if (type === 'six') {
-        launchConfetti(14);
-        triggerAnimeImpactFlash('six');
-    } else if (type === 'win') {
-        launchConfetti(26);
-        triggerAnimeImpactFlash('win');
-    } else if (type === 'four' || type === 'wicket') {
-        triggerAnimeImpactFlash(type);
+    if (type === 'win') {
+        launchConfetti(22);
     }
 }
 
@@ -1064,7 +1058,7 @@ function renderAnimeWallpaperStudioButtons(themeKey) {
 }
 
 function setAnimeBgOpacity(val) {
-    var num = Math.max(8, Math.min(48, parseInt(val) || 24));
+    var num = Math.max(12, Math.min(70, parseInt(val) || 36));
     settings.animeOpacity = num;
     document.body.style.setProperty('--anime-bg-opacity', (num / 100).toFixed(2));
     var lbl = document.getElementById('animeOpacityVal');
@@ -1111,7 +1105,7 @@ function setAppTheme(themeName) {
     if (studioCtrl) studioCtrl.style.display = isAnime ? 'block' : 'none';
 
     if (isAnime) {
-        setAnimeBgOpacity(settings.animeOpacity || 24);
+        setAnimeBgOpacity(settings.animeOpacity || 36);
         var vfxBtn = document.getElementById('animeVfxToggleBtn');
         if (vfxBtn) vfxBtn.textContent = (settings.animeVfx === false) ? '✨ VFX OFF' : '✨ VFX ON';
         renderAnimeWallpaperStudioButtons(themeName);
@@ -1358,6 +1352,84 @@ function renderGlobalAnnouncementBanners() {
             hubWrap.style.display = 'none';
             hubWrap.innerHTML = '';
         }
+    }
+}
+
+
+/* ================== MAINTENANCE MODE & FORCE UPDATE LISTENERS ================== */
+var activeForceUpdateConfig = null;
+
+function startSystemMaintenanceAndUpdateListeners() {
+    if (!database) return;
+    try {
+        database.ref('admin_config/maintenance').on('value', function(snap) {
+            var m = snap.val();
+            var ov = document.getElementById('maintenanceOverlay');
+            if (!ov) return;
+            if (m && m.enabled) {
+                var tEl = document.getElementById('maintOverlayTitle');
+                var msgEl = document.getElementById('maintOverlayMsg');
+                var etaEl = document.getElementById('maintOverlayEta');
+                if (tEl) tEl.textContent = m.title || 'Scheduled Maintenance';
+                if (msgEl) msgEl.textContent = m.message || 'CRIC CLASH is currently being upgraded. Please check back shortly!';
+                if (etaEl) {
+                    if (m.eta) { etaEl.textContent = '⏱️ ' + m.eta; etaEl.style.display = 'inline-block'; }
+                    else { etaEl.style.display = 'none'; }
+                }
+                ov.style.display = 'flex';
+            } else {
+                ov.style.display = 'none';
+            }
+        });
+
+        database.ref('admin_config/force_update').on('value', function(snap) {
+            var u = snap.val();
+            activeForceUpdateConfig = u || null;
+            var modal = document.getElementById('forceUpdateModal');
+            if (!modal) return;
+            if (!u || !u.enabled) {
+                modal.classList.remove('open');
+                return;
+            }
+            var dismissedTs = '';
+            try { dismissedTs = localStorage.getItem('cc_dismissed_upd_ts') || ''; } catch (e) {}
+            if (!u.required && String(u.updatedAt || '') === dismissedTs) {
+                modal.classList.remove('open');
+                return;
+            }
+            var verEl = document.getElementById('forceUpdVersionPill');
+            var notesEl = document.getElementById('forceUpdNotesText');
+            var laterBtn = document.getElementById('forceUpdLaterBtn');
+            if (verEl) verEl.textContent = (u.required ? '🔒 REQUIRED UPDATE • ' : '🚀 NEW UPDATE • ') + (u.version || 'LATEST');
+            if (notesEl) notesEl.textContent = u.notes || 'A new version of CRIC CLASH is available. Update now for the latest features!';
+            if (laterBtn) laterBtn.style.display = u.required ? 'none' : 'inline-flex';
+            modal.classList.add('open');
+        });
+    } catch (e) {}
+}
+
+function dismissOptionalUpdate() {
+    var modal = document.getElementById('forceUpdateModal');
+    if (modal) modal.classList.remove('open');
+    if (activeForceUpdateConfig && activeForceUpdateConfig.updatedAt) {
+        try { localStorage.setItem('cc_dismissed_upd_ts', String(activeForceUpdateConfig.updatedAt)); } catch (e) {}
+    }
+}
+
+function applyForceUpdateAction() {
+    var u = activeForceUpdateConfig;
+    if (u && u.url && u.url.trim()) {
+        var targetUrl = u.url.trim();
+        if (!/^https?:\/\//i.test(targetUrl)) targetUrl = 'https://' + targetUrl;
+        window.open(targetUrl, '_blank', 'noopener');
+        return;
+    }
+    if ('caches' in window) {
+        caches.keys().then(function(names) {
+            return Promise.all(names.map(function(n) { return caches.delete(n); }));
+        }).finally(function() { location.reload(true); });
+    } else {
+        location.reload(true);
     }
 }
 
@@ -2964,20 +3036,113 @@ function getPlayerMetric(p, key) {
     return c[key] || 0;
 }
 
+
+function scrollLeaderTabs(delta) {
+    var bar = document.getElementById('leaderStatTabs');
+    if (bar) bar.scrollBy({ left: delta, behavior: 'smooth' });
+}
+
+(function bindLeaderTabsWheelScroll() {
+    window.addEventListener('DOMContentLoaded', function() {
+        var bar = document.getElementById('leaderStatTabs');
+        if (!bar) return;
+        bar.addEventListener('wheel', function(e) {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                bar.scrollLeft += e.deltaY;
+                e.preventDefault();
+            }
+        }, { passive: false });
+    });
+})();
+
 function renderLeader(statKey) {
     currentTab = statKey || 'runs';
-    ['Runs', 'Wickets', 'Avg', 'Sr', 'Sixes', 'Fours', 'Wins'].forEach(function(t) { var btn = document.getElementById('tab' + t); if (btn) btn.classList.toggle('active', t.toLowerCase() === currentTab); });
+    ['Runs', 'Wickets', 'Avg', 'Sr', 'Sixes', 'Fours', 'Wins'].forEach(function(t) {
+        var btn = document.getElementById('tab' + t);
+        if (btn) {
+            var isAct = (t.toLowerCase() === currentTab);
+            btn.classList.toggle('active', isAct);
+            if (isAct && btn.scrollIntoView) {
+                try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
+            }
+        }
+    });
     var list = document.getElementById('leaderList');
+    var podiumBox = document.getElementById('leaderPodiumBox');
     if (!list) return;
-    var sorted = players.slice().sort(function(a, b) { return getPlayerMetric(b, currentTab) - getPlayerMetric(a, currentTab); });
-    list.innerHTML = sorted.map(function(p, idx) {
-        var c = p.career || {}, avg = c.matches ? (c.runs / c.matches).toFixed(1) : '0.0', sr = c.balls ? ((c.runs / c.balls) * 100).toFixed(1) : '0.0';
-        var val = getPlayerMetric(p, currentTab), cap = idx === 0 && currentTab === 'runs' ? ' 🟠' : (idx === 0 && currentTab === 'wickets' ? ' 🟣' : '');
+
+    var sortedAll = players.slice().sort(function(a, b) {
+        return getPlayerMetric(b, currentTab) - getPlayerMetric(a, currentTab);
+    });
+
+    var statLabels = { runs: 'RUNS', wickets: 'WKTS', avg: 'AVG', sr: 'SR', sixes: '6s', fours: '4s', wins: 'WINS' };
+    var statLbl = statLabels[currentTab] || currentTab.toUpperCase();
+    var maxVal = sortedAll.length ? Math.max(1, getPlayerMetric(sortedAll[0], currentTab)) : 1;
+
+    var searchEl = document.getElementById('leaderSearchInput');
+    var q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+
+    // Render Top 3 Championship Podium when not searching & >= 3 players
+    if (podiumBox) {
+        if (!q && sortedAll.length >= 3) {
+            var p1 = sortedAll[0], p2 = sortedAll[1], p3 = sortedAll[2];
+            function buildPodCard(p, rank, medal) {
+                var rad = computePlayerRadarMetrics(p);
+                var val = getPlayerMetric(p, currentTab);
+                var origIdx = players.indexOf(p);
+                return '<div class="podium-card rank-' + rank + '" onclick="openPlayerDetail(' + origIdx + ')">' +
+                    '<div class="podium-crown">' + medal + '</div>' +
+                    '<div style="display:flex;justify-content:center">' + getAvatarHTML(p, rank === 1 ? 46 : 38, rank === 1 ? 15 : 12) + '</div>' +
+                    '<div class="podium-name">' + p.name + '</div>' +
+                    '<div class="podium-val">' + val + '</div>' +
+                    '<div class="podium-sub">' + statLbl + ' • OVR ' + rad.ovr + '</div>' +
+                '</div>';
+            }
+            podiumBox.innerHTML = buildPodCard(p2, 2, '🥈') + buildPodCard(p1, 1, '👑') + buildPodCard(p3, 3, '🥉');
+            podiumBox.style.display = 'grid';
+        } else {
+            podiumBox.style.display = 'none';
+            podiumBox.innerHTML = '';
+        }
+    }
+
+    var filtered = sortedAll.map(function(p, idx) { return { p: p, rank: idx + 1 }; }).filter(function(item) {
+        return !q || item.p.name.toLowerCase().includes(q);
+    });
+
+    if (!filtered.length) {
+        list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:16px;font-size:10px">No players found</div>';
+        return;
+    }
+
+    list.innerHTML = filtered.map(function(item) {
+        var p = item.p, rank = item.rank;
+        var c = p.career || {};
+        var avg = c.matches ? (c.runs / c.matches).toFixed(1) : '0.0';
+        var sr = c.balls ? ((c.runs / c.balls) * 100).toFixed(1) : '0.0';
+        var val = getPlayerMetric(p, currentTab);
+        var pct = Math.max(4, Math.min(100, Math.round((val / maxVal) * 100)));
+        var rad = computePlayerRadarMetrics(p);
+        var cap = rank === 1 && currentTab === 'runs' ? ' 🟠' : (rank === 1 && currentTab === 'wickets' ? ' 🟣' : '');
         var safeCol = getReadableThemeColor(p.theme || '#f5c542');
-        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px;background:var(--pill-bg);border-radius:12px;margin-bottom:5px;cursor:pointer;border-left:3px solid ' + safeCol + '" onclick="openPlayerDetail(' + players.indexOf(p) + ')">' +
-            '<div style="display:flex;align-items:center;gap:8px"><b>#' + (idx + 1) + '</b>' + getAvatarHTML(p, 34, 11) +
-            '<div><div style="font-size:11px;font-weight:900;color:' + safeCol + '">' + p.name + cap + '</div><div style="font-size:8px;color:var(--muted)">M:' + (c.matches || 0) + ' • AVG:' + avg + ' • SR:' + sr + '</div></div></div>' +
-            '<b style="color:var(--gold);font-size:14px">' + val + '</b></div>';
+        var rankBadgeStyle = rank === 1 ? 'background:rgba(245,197,66,0.22);color:var(--gold);border-color:var(--gold)' :
+                             (rank === 2 ? 'background:rgba(203,213,225,0.18);color:#e2e8f0' :
+                             (rank === 3 ? 'background:rgba(217,119,6,0.22);color:#fbbf24' : ''));
+        return '<div class="leader-pro-row" style="border-left:3.5px solid ' + safeCol + '" onclick="openPlayerDetail(' + players.indexOf(p) + ')">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+            '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">' +
+            '<span class="leader-rank-pill" style="' + rankBadgeStyle + '">#' + rank + '</span>' +
+            getAvatarHTML(p, 36, 12) +
+            '<div style="min-width:0">' +
+            '<div style="font-size:11.5px;font-weight:900;color:' + safeCol + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + cap + ' <span class="badge dark" style="font-size:7px;padding:1px 5px;margin-left:3px">OVR ' + rad.ovr + '</span></div>' +
+            '<div style="font-size:8.5px;color:var(--muted);margin-top:1px">M:' + (c.matches || 0) + ' • AVG:' + avg + ' • SR:' + sr + ' • W:' + (c.wickets || 0) + '</div>' +
+            '</div></div>' +
+            '<div style="text-align:right;flex-shrink:0">' +
+            '<div style=\"font-family:\'Space Grotesk\',sans-serif;font-size:16px;font-weight:900;color:var(--gold);line-height:1\">' + val + '</div>' +
+            '<div style="font-size:7px;font-weight:900;color:var(--muted);margin-top:2px">' + statLbl + '</div>' +
+            '</div></div>' +
+            '<div class="leader-bar-track"><div class="leader-bar-fill" style="width:' + pct + '%"></div></div>' +
+        '</div>';
     }).join('');
     triggerTabSlideAnim(list);
 }
@@ -4365,6 +4530,7 @@ window.addEventListener('DOMContentLoaded', function() {
     refreshHomeUI();
     startCricClashAdminMonitor();
     startGlobalAnnouncementListener();
+    startSystemMaintenanceAndUpdateListeners();
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(function() {});
     }

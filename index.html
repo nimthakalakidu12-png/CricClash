@@ -30,7 +30,6 @@
   <div id="animeSlideA" class="anime-bg-slide active"></div>
   <div id="animeSlideB" class="anime-bg-slide"></div>
   <div class="anime-bg-vignette"></div>
-  <div class="anime-aura-ring"></div>
   <div class="anime-energy-streaks">
     <span></span><span></span><span></span><span></span>
   </div>
@@ -88,36 +87,15 @@
   <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD BANNER (HOME TOP) -->
   <div id="homePromoBannerWrap" style="display:none"></div>
 
-  <div class="glass hero holo-card">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-      <div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span class="sync-pill"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
-        </div>
-        <h1 class="hero-brand-title">CRIC<br><span class="hero-brand-accent">CLASH</span></h1>
+  <div class="glass hero holo-card hero-compact-card">
+    <div class="hero-top-row">
+      <div style="min-width:0">
+        <span class="sync-pill" style="padding:3px 8px;font-size:7.5px"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
+        <h1 class="hero-brand-title hero-brand-inline">CRIC <span class="hero-brand-accent">CLASH</span></h1>
       </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-        <div style="display:flex;gap:5px;justify-content:flex-end">
-          <button id="pwaInstallBtn" class="btn gold" style="display:none;padding:6px 10px;font-size:9px;border-radius:99px" onclick="installPWA()">📲 APP</button>
-          <button class="btn light" style="padding:6px 11px;font-size:9px;border-radius:99px" onclick="cycleAppTheme()">🎨 THEME</button>
-        </div>
-        <span class="badge dark" style="font-size:7px;letter-spacing:0.6px;color:var(--gold);border-color:rgba(245,197,66,0.35)">SPATIAL LIQUID</span>
-      </div>
-    </div>
-    <div class="bento-hero-grid">
-      <div class="bento-mini-tile">
-        <div>
-          <div class="bento-mini-label">TOTAL CLASHES</div>
-          <div class="bento-mini-val" id="totalMatchesHero">0</div>
-        </div>
-        <span style="font-size:18px">⚔️</span>
-      </div>
-      <div class="bento-mini-tile" style="cursor:pointer" onclick="showPage('profiles')">
-        <div>
-          <div class="bento-mini-label">ROSTER PLAYERS</div>
-          <div class="bento-mini-val" id="heroPlayersCount" style="color:var(--cyan)">0</div>
-        </div>
-        <span style="font-size:18px">👤</span>
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+        <button id="pwaInstallBtn" class="btn gold" style="display:none;padding:5px 9px;font-size:8.5px;border-radius:99px" onclick="installPWA()">📲 APP</button>
+        <button class="btn light" style="padding:5px 10px;font-size:8.5px;border-radius:99px" onclick="cycleAppTheme()">🎨 THEME</button>
       </div>
     </div>
   </div>
@@ -553,25 +531,37 @@
   </div>
 </div>
 
-<!-- LEADERBOARD PAGE -->
+<!-- LEADERBOARD PAGE (PRO RANKING ARENA) -->
 <div id="leaderPage" class="page">
-  <div class="glass">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <h2 style="margin:0;font-size:14px">🏆 Leaderboard & H2H</h2>
-      <button class="btn gold" style="padding:6px 10px;font-size:9px" onclick="openCompareModal()">⚔️ H2H RIVALRY</button>
+  <div class="glass hero holo-card" style="padding:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div>
+        <div style="font-size:8px;color:var(--gold);font-weight:900;letter-spacing:1.2px">PRO PLAYER RANKINGS</div>
+        <h2 style="margin:3px 0 0;font-size:17px;font-family:'Space Grotesk',sans-serif">🏆 LEADERBOARD &amp; H2H</h2>
+      </div>
+      <button class="btn gold" style="padding:7px 11px;font-size:9px;border-radius:99px" onclick="openCompareModal()">⚔️ H2H RIVALRY</button>
     </div>
+    <input type="text" id="leaderSearchInput" class="liquid-search-input" placeholder="🔍 Filter ranked players..." oninput="renderLeader(currentTab)" style="margin-top:10px;padding:8px 11px;font-size:10px">
   </div>
-  <div class="glass" style="padding:6px;overflow:hidden">
-    <div class="tab-bar">
-      <button id="tabRuns" class="btn light active" onclick="renderLeader('runs')">🟠 RUNS</button>
-      <button id="tabWickets" class="btn light" onclick="renderLeader('wickets')">🟣 WKTS</button>
-      <button id="tabAvg" class="btn light" onclick="renderLeader('avg')">📊 AVG</button>
-      <button id="tabSr" class="btn light" onclick="renderLeader('sr')">⚡ SR</button>
-      <button id="tabSixes" class="btn light" onclick="renderLeader('sixes')">🚀 6s</button>
-      <button id="tabFours" class="btn light" onclick="renderLeader('fours')">🔥 4s</button>
-      <button id="tabWins" class="btn light" onclick="renderLeader('wins')">🏆 WINS</button>
+
+  <!-- Top 3 Championship Podium -->
+  <div id="leaderPodiumBox" class="leader-podium-grid" style="display:none"></div>
+
+  <div class="glass" style="padding:10px 8px">
+    <div class="leader-tab-shell">
+      <button type="button" class="tab-scroll-arrow" onclick="scrollLeaderTabs(-150)" aria-label="Scroll left">‹</button>
+      <div class="tab-bar leader-stat-tabs" id="leaderStatTabs">
+        <button id="tabRuns" class="btn light active" onclick="renderLeader('runs')">🟠 RUNS</button>
+        <button id="tabWickets" class="btn light" onclick="renderLeader('wickets')">🟣 WKTS</button>
+        <button id="tabAvg" class="btn light" onclick="renderLeader('avg')">📊 AVG</button>
+        <button id="tabSr" class="btn light" onclick="renderLeader('sr')">⚡ SR</button>
+        <button id="tabSixes" class="btn light" onclick="renderLeader('sixes')">🚀 6s</button>
+        <button id="tabFours" class="btn light" onclick="renderLeader('fours')">🔥 4s</button>
+        <button id="tabWins" class="btn light" onclick="renderLeader('wins')">🏆 WINS</button>
+      </div>
+      <button type="button" class="tab-scroll-arrow" onclick="scrollLeaderTabs(150)" aria-label="Scroll right">›</button>
     </div>
-    <div id="leaderList" style="padding:4px"></div>
+    <div id="leaderList" style="padding:2px"></div>
   </div>
 </div>
 
@@ -634,10 +624,10 @@
         <span id="animeStudioTitle" style="font-size:9px;font-weight:900;color:var(--gold);letter-spacing:0.6px">🖼️ ANIME WALLPAPER STUDIO</span>
         <div style="display:flex;align-items:center;gap:5px">
           <button type="button" id="animeVfxToggleBtn" class="btn light" style="padding:3px 7px;font-size:8px;border-radius:99px" onclick="toggleAnimeVfx()">✨ VFX ON</button>
-          <span id="animeOpacityVal" class="badge gold" style="font-size:8px">24%</span>
+          <span id="animeOpacityVal" class="badge gold" style="font-size:8px">36%</span>
         </div>
       </div>
-      <input type="range" id="animeOpacitySlider" min="8" max="48" value="24" oninput="setAnimeBgOpacity(this.value)" style="width:100%;accent-color:var(--gold);margin-bottom:8px;cursor:pointer">
+      <input type="range" id="animeOpacitySlider" min="12" max="70" value="36" oninput="setAnimeBgOpacity(this.value)" style="width:100%;accent-color:var(--gold);margin-bottom:8px;cursor:pointer">
       <div style="font-size:8px;font-weight:900;color:var(--muted);margin-bottom:5px">SELECT BACKGROUND ARTWORK (AUTO CHANGES PER PAGE):</div>
       <div id="animeWallpaperBtnGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px"></div>
     </div>
@@ -925,6 +915,32 @@
     <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px">
       <button class="btn light uniform-btn" onclick="closeCustomDialog()">CANCEL</button>
       <button class="btn gold uniform-btn" id="customDialogConfirmBtn" onclick="confirmCustomDialogAction()">CONFIRM →</button>
+    </div>
+  </div>
+</div>
+
+<!-- GLOBAL MAINTENANCE MODE OVERLAY -->
+<div id="maintenanceOverlay" class="system-gate-overlay" style="display:none">
+  <div class="system-gate-card">
+    <div style="font-size:44px;margin-bottom:6px">🚧</div>
+    <span class="badge gold" style="font-size:8px;letter-spacing:1.2px;padding:3px 10px">MAINTENANCE MODE</span>
+    <h2 id="maintOverlayTitle" style="margin:10px 0 6px;font-size:20px;font-family:'Space Grotesk',sans-serif;color:#fff">Scheduled Maintenance</h2>
+    <p id="maintOverlayMsg" style="font-size:12px;color:#cbd5e1;line-height:1.5;margin:0 0 12px">CRIC CLASH is currently being upgraded. Please check back shortly!</p>
+    <div id="maintOverlayEta" style="display:none;font-size:10px;font-weight:900;color:var(--gold);background:rgba(245,197,66,0.12);border:1px solid rgba(245,197,66,0.35);padding:6px 12px;border-radius:99px;margin-bottom:14px"></div>
+    <button class="btn gold uniform-btn" onclick="location.reload()">🔄 CHECK AGAIN</button>
+  </div>
+</div>
+
+<!-- GLOBAL FORCE / OPTIONAL UPDATE MODAL -->
+<div id="forceUpdateModal" class="modal" style="z-index:29000">
+  <div class="modal-content holo-card" style="padding:22px 18px;text-align:center;max-width:360px" onclick="event.stopPropagation()">
+    <div style="font-size:42px;margin-bottom:4px">🚀</div>
+    <span id="forceUpdVersionPill" class="badge gold" style="font-size:9px;padding:3px 10px">NEW UPDATE</span>
+    <h3 style="margin:10px 0 6px;font-size:18px;font-family:'Space Grotesk',sans-serif;color:#fff">Update Available!</h3>
+    <p id="forceUpdNotesText" style="font-size:11.5px;color:#cbd5e1;line-height:1.5;margin:0 0 16px;white-space:pre-line"></p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn gold uniform-btn" onclick="applyForceUpdateAction()">⚡ UPDATE NOW →</button>
+      <button id="forceUpdLaterBtn" class="btn light uniform-btn" onclick="dismissOptionalUpdate()">LATER</button>
     </div>
   </div>
 </div>
