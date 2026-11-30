@@ -25,6 +25,20 @@
 <body class="theme-oled">
 <canvas id="confettiCanvas"></canvas>
 <div id="impactRippleOverlay"></div>
+<!-- 5-ANIME ULTRA-ADVANCED WALLPAPER & VFX LAYER -->
+<div id="animeBgLayer" class="anime-bg-layer" aria-hidden="true">
+  <div id="animeSlideA" class="anime-bg-slide active"></div>
+  <div id="animeSlideB" class="anime-bg-slide"></div>
+  <div class="anime-bg-vignette"></div>
+  <div class="anime-aura-ring"></div>
+  <div class="anime-energy-streaks">
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <div class="anime-particles">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+</div>
 <div class="ambient-bg"><div class="orb o1" id="bgOrb1"></div><div class="orb o2" id="bgOrb2"></div><div class="orb o3" id="bgOrb3"></div></div>
 
 <!-- SLEEK TOP LIQUID MILESTONE BANNER (50 to 500 - NON-INTRUSIVE) -->
@@ -71,23 +85,57 @@
 <div class="app" id="mainAppContainer">
 <!-- HOME PAGE -->
 <div id="homePage" class="page active">
+  <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD BANNER (HOME TOP) -->
+  <div id="homePromoBannerWrap" style="display:none"></div>
+
   <div class="glass hero holo-card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
       <div>
         <div style="display:flex;align-items:center;gap:6px">
           <span class="sync-pill"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
         </div>
-        <h1 style="margin:6px 0 0;font-size:28px;font-family:'Space Grotesk',sans-serif;letter-spacing:-0.5px">CRIC<br><span style="color:var(--gold)">CLASH</span></h1>
+        <h1 class="hero-brand-title">CRIC<br><span class="hero-brand-accent">CLASH</span></h1>
       </div>
-      <div style="text-align:right">
-        <div style="font-size:9px;color:#aaa;font-weight:800">CLASHES</div>
-        <div style="font-size:20px;font-weight:900;color:#fff" id="totalMatchesHero">0</div>
-        <div style="display:flex;gap:4px;margin-top:5px;justify-content:flex-end">
-          <button id="pwaInstallBtn" class="btn gold" style="display:none;padding:6px 9px;font-size:9px" onclick="installPWA()">📲 APP</button>
-          <button class="btn light" style="background:rgba(255,255,255,0.14);color:#fff;padding:6px 9px" onclick="cycleAppTheme()">🎨 THEME</button>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+        <div style="display:flex;gap:5px;justify-content:flex-end">
+          <button id="pwaInstallBtn" class="btn gold" style="display:none;padding:6px 10px;font-size:9px;border-radius:99px" onclick="installPWA()">📲 APP</button>
+          <button class="btn light" style="padding:6px 11px;font-size:9px;border-radius:99px" onclick="cycleAppTheme()">🎨 THEME</button>
         </div>
+        <span class="badge dark" style="font-size:7px;letter-spacing:0.6px;color:var(--gold);border-color:rgba(245,197,66,0.35)">SPATIAL LIQUID</span>
       </div>
     </div>
+    <div class="bento-hero-grid">
+      <div class="bento-mini-tile">
+        <div>
+          <div class="bento-mini-label">TOTAL CLASHES</div>
+          <div class="bento-mini-val" id="totalMatchesHero">0</div>
+        </div>
+        <span style="font-size:18px">⚔️</span>
+      </div>
+      <div class="bento-mini-tile" style="cursor:pointer" onclick="showPage('profiles')">
+        <div>
+          <div class="bento-mini-label">ROSTER PLAYERS</div>
+          <div class="bento-mini-val" id="heroPlayersCount" style="color:var(--cyan)">0</div>
+        </div>
+        <span style="font-size:18px">👤</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Bento Quick-Action Strip -->
+  <div class="bento-quick-strip">
+    <button class="bento-quick-pill" onclick="showPage('league')">
+      <span class="bq-ico">🏆</span>
+      <span>LEAGUES</span>
+    </button>
+    <button class="bento-quick-pill" onclick="openSpectatorHub()">
+      <span class="bq-ico">📡</span>
+      <span>LIVE TV / QR</span>
+    </button>
+    <button class="bento-quick-pill" onclick="showPage('leader')">
+      <span class="bq-ico">📊</span>
+      <span>RANKINGS</span>
+    </button>
   </div>
 
   <!-- Public Live & Archive Hub -->
@@ -103,6 +151,8 @@
         <button class="btn light" style="padding:4px 7px;font-size:8px" onclick="refreshPublicHubFeed()">🔄</button>
       </div>
     </div>
+    <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD CARD (LIVE HUB) -->
+    <div id="liveHubPromoWrap" style="display:none;margin-bottom:9px"></div>
     <div id="publicHubLiveContent"></div>
     <div id="publicHubHistoryContent" style="display:none"></div>
   </div>
@@ -562,6 +612,34 @@
       <div id="themeBtn_cyber" class="theme-card-btn" onclick="setAppTheme('cyber')">💜 Cyber Neon</div>
       <div id="themeBtn_crimson" class="theme-card-btn" onclick="setAppTheme('crimson')">🔥 Crimson Fire</div>
       <div id="themeBtn_matrix" class="theme-card-btn" onclick="setAppTheme('matrix')">💻 Matrix Hacker</div>
+    </div>
+
+    <div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+        <span style="font-size:10px;font-weight:900;color:var(--cyan);letter-spacing:0.6px">🎌 ANIME 4K ULTRA EDITIONS</span>
+        <span class="badge gold" style="font-size:7px">25 WALLPAPERS • VFX</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">
+        <div id="themeBtn_jjk" class="theme-card-btn anime-theme-btn anime-btn-jjk" onclick="setAppTheme('jjk')">👁️ Jujutsu Kaisen</div>
+        <div id="themeBtn_demonslayer" class="theme-card-btn anime-theme-btn anime-btn-ds" onclick="setAppTheme('demonslayer')">🔥 Demon Slayer</div>
+        <div id="themeBtn_naruto" class="theme-card-btn anime-theme-btn anime-btn-naruto" onclick="setAppTheme('naruto')">🍥 Naruto</div>
+        <div id="themeBtn_aot" class="theme-card-btn anime-theme-btn anime-btn-aot" onclick="setAppTheme('aot')">⚔️ Attack on Titan</div>
+        <div id="themeBtn_sololeveling" class="theme-card-btn anime-theme-btn anime-btn-sl" style="grid-column:1 / -1" onclick="setAppTheme('sololeveling')">👑 SOLO LEVELING • SHADOW MONARCH</div>
+      </div>
+    </div>
+
+    <!-- Unified Anime Wallpaper & VFX Studio Controls -->
+    <div id="animeWallpaperControls" style="display:none;margin-top:10px;padding:11px;border-radius:16px;background:rgba(255,255,255,0.045);border:1px solid var(--border-hi)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span id="animeStudioTitle" style="font-size:9px;font-weight:900;color:var(--gold);letter-spacing:0.6px">🖼️ ANIME WALLPAPER STUDIO</span>
+        <div style="display:flex;align-items:center;gap:5px">
+          <button type="button" id="animeVfxToggleBtn" class="btn light" style="padding:3px 7px;font-size:8px;border-radius:99px" onclick="toggleAnimeVfx()">✨ VFX ON</button>
+          <span id="animeOpacityVal" class="badge gold" style="font-size:8px">24%</span>
+        </div>
+      </div>
+      <input type="range" id="animeOpacitySlider" min="8" max="48" value="24" oninput="setAnimeBgOpacity(this.value)" style="width:100%;accent-color:var(--gold);margin-bottom:8px;cursor:pointer">
+      <div style="font-size:8px;font-weight:900;color:var(--muted);margin-bottom:5px">SELECT BACKGROUND ARTWORK (AUTO CHANGES PER PAGE):</div>
+      <div id="animeWallpaperBtnGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px"></div>
     </div>
   </div>
 

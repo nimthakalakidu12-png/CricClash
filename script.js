@@ -24,8 +24,8 @@ try {
 } catch (e) {}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype' };
-var APP_THEMES = ['oled', 'ipl', 'turf', 'cyber', 'crimson', 'matrix'];
+var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', animeOpacity: 24, animeVfx: true, animeWallpapers: {} };
+var APP_THEMES = ['oled', 'ipl', 'turf', 'cyber', 'crimson', 'matrix', 'jjk', 'demonslayer', 'naruto', 'aot', 'sololeveling'];
 var PAGE_ORDER = ['home', 'profiles', 'leader', 'league', 'trophy', 'settings'];
 var lastPageIndex = 0;
 
@@ -418,9 +418,37 @@ function testVoiceAudio() {
 }
 
 /* ================== SUBTLE TOP CONFETTI & SLEEK MILESTONE BANNER ================== */
+function triggerAnimeImpactFlash(type) {
+    var ov = document.getElementById('impactRippleOverlay');
+    if (!ov || !isAnimeTheme(settings.appTheme)) return;
+    var themeColors = {
+        jjk:          { four: '#00e5ff', six: '#c084fc', wicket: '#ff1e56', win: '#c084fc' },
+        demonslayer:  { four: '#00d4ff', six: '#ff7b29', wicket: '#ff2d55', win: '#ff7b29' },
+        naruto:       { four: '#38bdf8', six: '#ffaa00', wicket: '#ff1744', win: '#ffaa00' },
+        aot:          { four: '#34d399', six: '#fbbf24', wicket: '#ef4444', win: '#34d399' },
+        sololeveling: { four: '#38e8ff', six: '#a855f7', wicket: '#ff2d55', win: '#a855f7' }
+    };
+    var pal = themeColors[settings.appTheme] || themeColors.jjk;
+    ov.style.setProperty('--impact-col', pal[type] || pal.six);
+    ov.classList.remove('anime-impact-flash');
+    void ov.offsetWidth;
+    ov.classList.add('anime-impact-flash');
+    setTimeout(function() {
+        ov.classList.remove('anime-impact-flash');
+        ov.style.display = 'none';
+    }, 750);
+}
+
 function triggerImpactEffect(type) {
-    if (type === 'six') launchConfetti(14);
-    else if (type === 'win') launchConfetti(26);
+    if (type === 'six') {
+        launchConfetti(14);
+        triggerAnimeImpactFlash('six');
+    } else if (type === 'win') {
+        launchConfetti(26);
+        triggerAnimeImpactFlash('win');
+    } else if (type === 'four' || type === 'wicket') {
+        triggerAnimeImpactFlash(type);
+    }
 }
 
 function launchConfetti(count) {
@@ -918,16 +946,178 @@ function showPage(pageId) {
     if (pageId === 'leader') renderLeader(currentTab);
     if (pageId === 'league') renderLeagues();
     if (pageId === 'trophy') renderTrophiesTab(currentTrophyTab);
+    applyAnimeWallpaperForPage(pageId);
+}
+
+var ANIME_THEME_CONFIG = {
+    jjk: {
+        title: '👁️ JUJUTSU KAISEN STUDIO',
+        items: [
+            { id: '1', label: '🟣 Yuta & Rika', url: 'assets/anime/jjk/jjk-1.webp' },
+            { id: '2', label: '🩵 Sukuna Fire', url: 'assets/anime/jjk/jjk-2.webp' },
+            { id: '3', label: '⚔️ JJK Squad',   url: 'assets/anime/jjk/jjk-3.webp' },
+            { id: '4', label: '🗡️ Toji',        url: 'assets/anime/jjk/jjk-4.webp' },
+            { id: '5', label: '🩸 Yuji/Sukuna', url: 'assets/anime/jjk/jjk-5.webp' }
+        ],
+        pageMap: { home: '1', match: '2', profiles: '4', leader: '4', league: '5', trophy: '3', settings: '3' }
+    },
+    demonslayer: {
+        title: '🔥 DEMON SLAYER STUDIO',
+        items: [
+            { id: '1', label: '🌊 Tanjiro',     url: 'assets/anime/ds/ds-1.webp' },
+            { id: '2', label: '❄️ Akaza',       url: 'assets/anime/ds/ds-2.webp' },
+            { id: '3', label: '💧 Giyu & Tanji',url: 'assets/anime/ds/ds-3.webp' },
+            { id: '4', label: '🏯 Hashira',     url: 'assets/anime/ds/ds-4.webp' },
+            { id: '5', label: '👁️ Akaza Eye',   url: 'assets/anime/ds/ds-5.webp' }
+        ],
+        pageMap: { home: '3', match: '1', profiles: '2', leader: '5', league: '4', trophy: '4', settings: '2' }
+    },
+    naruto: {
+        title: '🍥 NARUTO STUDIO',
+        items: [
+            { id: '1', label: '⚡ Kakashi',     url: 'assets/anime/naruto/naruto-1.webp' },
+            { id: '2', label: '🌅 Minato',      url: 'assets/anime/naruto/naruto-2.webp' },
+            { id: '3', label: '🍥 Legacy',      url: 'assets/anime/naruto/naruto-3.webp' },
+            { id: '4', label: '✨ Six Paths',   url: 'assets/anime/naruto/naruto-4.webp' },
+            { id: '5', label: '🩸 Madara',      url: 'assets/anime/naruto/naruto-5.webp' }
+        ],
+        pageMap: { home: '4', match: '5', profiles: '1', leader: '2', league: '3', trophy: '3', settings: '2' }
+    },
+    aot: {
+        title: '⚔️ ATTACK ON TITAN STUDIO',
+        items: [
+            { id: '1', label: '🗡️ Levi Stare',  url: 'assets/anime/aot/aot-1.webp' },
+            { id: '2', label: '🔥 Colossal',    url: 'assets/anime/aot/aot-2.webp' },
+            { id: '3', label: '⚡ Eren Titan',  url: 'assets/anime/aot/aot-3.webp' },
+            { id: '4', label: '🦅 Survey ODM',  url: 'assets/anime/aot/aot-4.webp' },
+            { id: '5', label: '🌧️ Levi Blade',  url: 'assets/anime/aot/aot-5.webp' }
+        ],
+        pageMap: { home: '2', match: '3', profiles: '1', leader: '5', league: '4', trophy: '4', settings: '1' }
+    },
+    sololeveling: {
+        title: '👑 SOLO LEVELING STUDIO',
+        items: [
+            { id: '1', label: '👑 Throne',      url: 'assets/anime/sl/sl-1.webp' },
+            { id: '2', label: '🟣 Monarch',     url: 'assets/anime/sl/sl-2.webp' },
+            { id: '3', label: '🩵 Blue Aura',   url: 'assets/anime/sl/sl-3.webp' },
+            { id: '4', label: '🖤 Shadow Walk', url: 'assets/anime/sl/sl-4.webp' },
+            { id: '5', label: '🩸 Igris',       url: 'assets/anime/sl/sl-5.webp' }
+        ],
+        pageMap: { home: '2', match: '5', profiles: '3', leader: '4', league: '1', trophy: '1', settings: '3' }
+    }
+};
+
+var animeActiveSlideSlot = 'A';
+var animeLastAppliedUrl = '';
+var currentActivePageId = 'home';
+
+function isAnimeTheme(t) {
+    return Boolean(t && ANIME_THEME_CONFIG[t]);
+}
+
+function getSelectedAnimeWpMode(themeKey) {
+    if (!settings.animeWallpapers || typeof settings.animeWallpapers !== 'object') settings.animeWallpapers = {};
+    return settings.animeWallpapers[themeKey] || 'auto';
+}
+
+function applyAnimeWallpaperForPage(pageId) {
+    if (pageId) currentActivePageId = pageId;
+    var t = settings.appTheme;
+    if (!isAnimeTheme(t)) return;
+    var cfg = ANIME_THEME_CONFIG[t];
+    var mode = getSelectedAnimeWpMode(t);
+    var itemId = (mode === 'auto') ? (cfg.pageMap[currentActivePageId] || '1') : mode;
+    var found = cfg.items.find(function(x) { return x.id === itemId; }) || cfg.items[0];
+    var url = found ? found.url : '';
+    if (!url || url === animeLastAppliedUrl) return;
+    animeLastAppliedUrl = url;
+
+    var slideA = document.getElementById('animeSlideA');
+    var slideB = document.getElementById('animeSlideB');
+    if (!slideA || !slideB) return;
+
+    if (animeActiveSlideSlot === 'A') {
+        slideB.style.backgroundImage = "url('" + url + "')";
+        slideB.classList.add('active');
+        slideA.classList.remove('active');
+        animeActiveSlideSlot = 'B';
+    } else {
+        slideA.style.backgroundImage = "url('" + url + "')";
+        slideA.classList.add('active');
+        slideB.classList.remove('active');
+        animeActiveSlideSlot = 'A';
+    }
+}
+
+function renderAnimeWallpaperStudioButtons(themeKey) {
+    var cfg = ANIME_THEME_CONFIG[themeKey];
+    var grid = document.getElementById('animeWallpaperBtnGrid');
+    var titleEl = document.getElementById('animeStudioTitle');
+    if (!cfg || !grid) return;
+    if (titleEl) titleEl.textContent = cfg.title;
+    var curMode = getSelectedAnimeWpMode(themeKey);
+    var htmlBtns = '<button type="button" class="btn light anime-wp-btn ' + (curMode === 'auto' ? 'active' : '') + '" style="padding:6px 4px;font-size:8px" onclick="setAnimeWallpaperMode(\'auto\')">⚡ Auto/Page</button>';
+    cfg.items.forEach(function(it) {
+        htmlBtns += '<button type="button" class="btn light anime-wp-btn ' + (curMode === it.id ? 'active' : '') + '" style="padding:6px 4px;font-size:8px" onclick="setAnimeWallpaperMode(\'' + it.id + '\')">' + it.label + '</button>';
+    });
+    grid.innerHTML = htmlBtns;
+}
+
+function setAnimeBgOpacity(val) {
+    var num = Math.max(8, Math.min(48, parseInt(val) || 24));
+    settings.animeOpacity = num;
+    document.body.style.setProperty('--anime-bg-opacity', (num / 100).toFixed(2));
+    var lbl = document.getElementById('animeOpacityVal');
+    if (lbl) lbl.textContent = num + '%';
+    var slider = document.getElementById('animeOpacitySlider');
+    if (slider) slider.value = num;
+    saveSettings();
+}
+
+function setAnimeWallpaperMode(mode) {
+    var t = settings.appTheme;
+    if (!isAnimeTheme(t)) return;
+    if (!settings.animeWallpapers || typeof settings.animeWallpapers !== 'object') settings.animeWallpapers = {};
+    settings.animeWallpapers[t] = mode || 'auto';
+    renderAnimeWallpaperStudioButtons(t);
+    animeLastAppliedUrl = '';
+    applyAnimeWallpaperForPage(currentActivePageId);
+    saveSettings();
+}
+
+function toggleAnimeVfx() {
+    settings.animeVfx = (settings.animeVfx === false) ? true : false;
+    document.body.classList.toggle('anime-vfx-off', !settings.animeVfx);
+    var btn = document.getElementById('animeVfxToggleBtn');
+    if (btn) btn.textContent = settings.animeVfx ? '✨ VFX ON' : '✨ VFX OFF';
+    saveSettings();
+    showToast(settings.animeVfx ? '✨ Anime VFX Enabled' : '✨ Anime VFX Paused');
 }
 
 function setAppTheme(themeName) {
     if (!APP_THEMES.includes(themeName)) themeName = 'oled';
     settings.appTheme = themeName;
-    document.body.className = 'theme-' + themeName;
+    var isAnime = isAnimeTheme(themeName);
+    document.body.className = 'theme-' + themeName + (settings.animeVfx === false ? ' anime-vfx-off' : '');
+    if (isAnime) document.body.setAttribute('data-anime-theme', 'true');
+    else document.body.removeAttribute('data-anime-theme');
+
     APP_THEMES.forEach(function(t) {
         var btn = document.getElementById('themeBtn_' + t);
         if (btn) btn.classList.toggle('active', t === themeName);
     });
+
+    var studioCtrl = document.getElementById('animeWallpaperControls');
+    if (studioCtrl) studioCtrl.style.display = isAnime ? 'block' : 'none';
+
+    if (isAnime) {
+        setAnimeBgOpacity(settings.animeOpacity || 24);
+        var vfxBtn = document.getElementById('animeVfxToggleBtn');
+        if (vfxBtn) vfxBtn.textContent = (settings.animeVfx === false) ? '✨ VFX OFF' : '✨ VFX ON';
+        renderAnimeWallpaperStudioButtons(themeName);
+        animeLastAppliedUrl = '';
+        applyAnimeWallpaperForPage(currentActivePageId);
+    }
     saveSettings();
 }
 
@@ -1038,13 +1228,137 @@ function refreshPublicHubFeed() {
             histBox.innerHTML = '<div style="font-size:10px;color:var(--muted);text-align:center;padding:8px">No finished public matches yet.</div>';
         } else {
             histBox.innerHTML = publicFinishedMatches.map(function(m, idx) {
-                return '<div style="padding:8px 10px;background:var(--pill-bg);border:1px solid var(--border);border-radius:12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">' +
-                    '<div><div style="font-size:11px;font-weight:900">' + m.teamA + ' vs ' + m.teamB + '</div>' +
+                return '<div style="padding:8px 10px;background:var(--pill-bg);border:1px solid var(--border);border-radius:14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+                    '<div style="min-width:0;flex:1"><div style="font-size:11px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.teamA + ' vs ' + m.teamB + '</div>' +
                     '<div style="font-size:9px;color:var(--gold);font-weight:800">🏆 ' + m.winner + ' • ' + m.inn1Score + (m.inn2Score ? ' | ' + m.inn2Score : '') + '</div></div>' +
-                    '<button class="btn light" style="padding:5px 9px;font-size:8px" onclick="openPublicHistoryScorecard(' + idx + ')">📋 CARD</button></div>';
+                    '<div style="display:flex;gap:4px;flex-shrink:0">' +
+                    '<button class="btn light" style="padding:5px 8px;font-size:8px" onclick="openPublicHistoryScorecard(' + idx + ')">📋 CARD</button>' +
+                    '<button class="btn red" style="padding:5px 8px;font-size:8px" onclick="deletePublicHistoryMatch(' + idx + ')" title="Remove from Live Hub History">🗑️</button>' +
+                    '</div></div>';
             }).join('');
         }
     });
+}
+
+
+function deletePublicHistoryMatch(idx) {
+    var m = publicFinishedMatches[idx];
+    if (!m) return;
+    openCustomConfirm('🗑️', 'REMOVE FROM LIVE HUB?', 'Permanently delete "' + m.teamA + ' vs ' + m.teamB + '" from Public Live Hub History?', 'DELETE', function() {
+        if (database && m._firebaseKey) {
+            database.ref('public_finished_matches/' + m._firebaseKey).remove().then(function() {
+                showToast('🗑️ Removed from Live Hub History!');
+                refreshPublicHubFeed();
+            }).catch(function() {
+                showToast('⚠️ Could not remove from Live Hub');
+            });
+        } else {
+            removeMatchFromPublicHubHistory(m);
+            showToast('🗑️ Removed from Live Hub History!');
+        }
+    });
+}
+
+/* ================== GLOBAL ADMIN ANNOUNCEMENT & PROMO AD ENGINE ================== */
+var activeAdminAnnouncement = null;
+
+function escapePromoHTML(str) {
+    return String(str || '').replace(/[&<>"']/g, function(c) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+}
+
+function startGlobalAnnouncementListener() {
+    if (!database) return;
+    try {
+        database.ref('admin_config/announcement').on('value', function(snap) {
+            activeAdminAnnouncement = snap.val() || null;
+            renderGlobalAnnouncementBanners();
+        });
+    } catch (e) {}
+}
+
+function dismissHomePromoBanner(ts) {
+    try { localStorage.setItem('cc_dismissed_ann_ts', String(ts || '')); } catch (e) {}
+    var el = document.getElementById('homePromoBannerWrap');
+    if (el) el.style.display = 'none';
+}
+
+function handlePromoCtaAction() {
+    var ann = activeAdminAnnouncement;
+    if (!ann) return;
+    var actType = ann.ctaType || 'none';
+    if (actType === 'url' && ann.ctaUrl) {
+        var safeUrl = ann.ctaUrl.trim();
+        if (!/^https?:\/\//i.test(safeUrl)) safeUrl = 'https://' + safeUrl;
+        window.open(safeUrl, '_blank', 'noopener');
+    } else if (actType === 'page' && ann.ctaPage) {
+        if (ann.ctaPage === 'spectator') openSpectatorHub();
+        else showPage(ann.ctaPage);
+    }
+}
+
+function renderGlobalAnnouncementBanners() {
+    var homeWrap = document.getElementById('homePromoBannerWrap');
+    var hubWrap = document.getElementById('liveHubPromoWrap');
+    var ann = activeAdminAnnouncement;
+
+    if (!ann || (!ann.title && !ann.body && !ann.imageUrl)) {
+        if (homeWrap) { homeWrap.style.display = 'none'; homeWrap.innerHTML = ''; }
+        if (hubWrap) { hubWrap.style.display = 'none'; hubWrap.innerHTML = ''; }
+        return;
+    }
+
+    var placement = ann.placement || 'both';
+    var badge = escapePromoHTML(ann.badge || '📢 ANNOUNCEMENT');
+    var title = escapePromoHTML(ann.title || '');
+    var body = escapePromoHTML(ann.body || '');
+    var img = (ann.imageUrl || '').trim();
+    var hasCta = Boolean(ann.ctaLabel && ann.ctaType && ann.ctaType !== 'none');
+    var ctaLabel = escapePromoHTML(ann.ctaLabel || 'OPEN →');
+    var ts = ann.updatedAt || 1;
+    var dismissedTs = '';
+    try { dismissedTs = localStorage.getItem('cc_dismissed_ann_ts') || ''; } catch (e) {}
+
+    // 1. Home Top Banner
+    if (homeWrap) {
+        if ((placement === 'both' || placement === 'home') && String(ts) !== dismissedTs) {
+            homeWrap.innerHTML =
+                '<div class="promo-ad-card">' +
+                '<button class="promo-ad-dismiss" onclick="dismissHomePromoBanner(' + ts + ')" title="Dismiss">✕</button>' +
+                (img ? '<div class="promo-ad-img-wrap"><img src="' + escapePromoHTML(img) + '" alt="Announcement"><div class="promo-ad-img-overlay"></div></div>' : '') +
+                '<div class="promo-ad-body">' +
+                '<div class="promo-ad-tag">' + badge + '</div>' +
+                (title ? '<div class="promo-ad-title">' + title + '</div>' : '') +
+                (body ? '<div class="promo-ad-text">' + body + '</div>' : '') +
+                (hasCta ? '<button class="btn gold promo-ad-cta" onclick="handlePromoCtaAction()">' + ctaLabel + '</button>' : '') +
+                '</div></div>';
+            homeWrap.style.display = 'block';
+        } else {
+            homeWrap.style.display = 'none';
+            homeWrap.innerHTML = '';
+        }
+    }
+
+    // 2. Live Hub Compact Card
+    if (hubWrap) {
+        if (placement === 'both' || placement === 'hub') {
+            hubWrap.innerHTML =
+                '<div class="promo-hub-card">' +
+                (img ? '<img class="promo-hub-thumb" src="' + escapePromoHTML(img) + '" alt="Promo">' : '<div style="width:42px;height:42px;border-radius:12px;background:rgba(245,197,66,0.18);border:1px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">📢</div>') +
+                '<div style="min-width:0;flex:1">' +
+                '<div style="font-size:7px;font-weight:900;color:var(--gold);letter-spacing:0.6px">' + badge + '</div>' +
+                (title ? '<div style="font-size:11px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + title + '</div>' : '') +
+                (body ? '<div style="font-size:9px;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px">' + body + '</div>' : '') +
+                '</div>' +
+                (hasCta ? '<button class="btn gold" style="padding:6px 10px;font-size:8px;flex-shrink:0" onclick="handlePromoCtaAction()">' + ctaLabel + '</button>' : '') +
+                '</div>';
+            hubWrap.style.display = 'block';
+        } else {
+            hubWrap.style.display = 'none';
+            hubWrap.innerHTML = '';
+        }
+    }
 }
 
 function openPublicHistoryScorecard(idx) {
@@ -1415,6 +1729,8 @@ function updateSquadCounts() {
 function refreshHomeUI() {
     var totalHero = document.getElementById('totalMatchesHero');
     if (totalHero) totalHero.textContent = totalAllTimeMatches;
+    var heroPlayersEl = document.getElementById('heroPlayersCount');
+    if (heroPlayersEl) heroPlayersEl.textContent = players.length;
     populateSetupSelectors();
     renderPausedMatches();
     renderMatchHistory();
@@ -1674,6 +1990,7 @@ function score(runs) {
         else if (runs === 6) document.getElementById('commentaryText').textContent = pickRandomCommentary('six');
     } else if (runs === 4) {
         playSFX('four');
+        triggerImpactEffect('four');
         speakCommentary(pickRandomCommentary('four'));
     } else if (runs === 6) {
         playSFX('six');
@@ -1742,6 +2059,7 @@ function confirmWicket(howOut) {
     currOver.push('W');
     allBalls.push({ label: 'W', runs: 0, legal: true, wicket: true, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('wicket');
+    triggerImpactEffect('wicket');
     speakCommentary(pickRandomCommentary('wicket'));
 
     if (matchMode === 'ffa') {
@@ -4046,6 +4364,7 @@ window.addEventListener('DOMContentLoaded', function() {
     updateAuthUI();
     refreshHomeUI();
     startCricClashAdminMonitor();
+    startGlobalAnnouncementListener();
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(function() {});
     }
