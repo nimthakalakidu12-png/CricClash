@@ -25,18 +25,10 @@
 <body class="theme-oled">
 <canvas id="confettiCanvas"></canvas>
 <div id="impactRippleOverlay"></div>
-<!-- 5-ANIME ULTRA-ADVANCED WALLPAPER & VFX LAYER -->
-<div id="animeBgLayer" class="anime-bg-layer" aria-hidden="true">
-  <div id="animeSlideA" class="anime-bg-slide active"></div>
-  <div id="animeSlideB" class="anime-bg-slide"></div>
-  <div class="anime-bg-vignette"></div>
-  <div class="anime-energy-streaks">
-    <span></span><span></span><span></span><span></span>
-  </div>
-  <div class="anime-particles">
-    <span></span><span></span><span></span><span></span><span></span><span></span>
-    <span></span><span></span><span></span><span></span><span></span><span></span>
-  </div>
+<!-- CUSTOM GALLERY WALLPAPER LAYER (ZERO-LAG, NO VFX) -->
+<div id="customBgLayer" class="custom-bg-layer" aria-hidden="true">
+  <div id="customBgImg" class="custom-bg-img"></div>
+  <div class="custom-bg-vignette"></div>
 </div>
 <div class="ambient-bg"><div class="orb o1" id="bgOrb1"></div><div class="orb o2" id="bgOrb2"></div><div class="orb o3" id="bgOrb3"></div></div>
 
@@ -309,7 +301,7 @@
         <span id="freeHitBadge" style="display:none;background:#ff1744;color:#fff;padding:2px 7px;border-radius:99px;font-size:8px;font-weight:900">FREE HIT!</span>
       </div>
       <div style="display:flex;gap:4px;align-items:center">
-        <button id="voiceScoreBtn" class="btn light" style="padding:4px 8px;font-size:8px;border-radius:99px;background:rgba(255,255,255,0.12);color:#fff" onclick="toggleVoiceScoring()">🎙️ VOICE OFF</button>
+        <button id="voiceScoreBtn" class="btn light" style="padding:4px 9px;font-size:8px;border-radius:99px;background:rgba(255,255,255,0.12);color:#fff" onclick="toggleVoiceScoring()">🎙️ VOICE OFF</button>
         <button class="btn light" style="padding:4px 8px;font-size:8px;border-radius:99px;background:rgba(255,255,255,0.12);color:#fff" onclick="openSpectatorHub()">📡 QR</button>
       </div>
     </div>
@@ -373,21 +365,28 @@
         <button id="strikeRotateBtn" class="btn light" style="padding:3px 7px;font-size:8px" onclick="switchStrikeBtn()">⚡ STRIKE</button>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div style="display:flex;gap:8px;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="display:flex;gap:8px;align-items:center;min-width:0;flex:1">
         <div class="avatar" id="photoAvatar" style="width:42px;height:42px">B1</div>
-        <div>
+        <div style="min-width:0">
           <div style="font-size:14px;font-weight:900" id="batterName">Batter 1 *</div>
           <div style="font-size:11px;font-weight:900;margin-top:2px" id="batterStats">0(0)</div>
         </div>
       </div>
-    </div>
-    <div style="display:flex;gap:6px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border); opacity:0.88" id="nonStrikerRow">
-      <div class="avatar" id="photoAvatarNS" style="width:28px;height:28px;font-size:9px">B2</div>
-      <div>
-        <div style="font-size:11px;font-weight:900" id="nsName">Batter 2</div>
-        <div style="font-size:9px;font-weight:900" id="nsStats">0(0)</div>
+      <div style="text-align:right;flex-shrink:0">
+        <span id="strikerSrPill" class="badge gold" style="font-size:8px;padding:3px 8px">SR 0.0</span>
+        <div id="strikerBoundaryPill" style="font-size:8px;font-weight:800;color:var(--muted);margin-top:3px">4s:0 • 6s:0</div>
       </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);opacity:0.9" id="nonStrikerRow">
+      <div style="display:flex;gap:6px;align-items:center;min-width:0;flex:1">
+        <div class="avatar" id="photoAvatarNS" style="width:28px;height:28px;font-size:9px">B2</div>
+        <div style="min-width:0">
+          <div style="font-size:11px;font-weight:900" id="nsName">Batter 2</div>
+          <div style="font-size:9px;font-weight:900" id="nsStats">0(0)</div>
+        </div>
+      </div>
+      <span id="nsSrPill" class="badge dark" style="font-size:7.5px;flex-shrink:0">SR 0</span>
     </div>
   </div>
 
@@ -400,13 +399,17 @@
         <button class="btn light" style="padding:3px 7px;font-size:8px" onclick="openChangeBowler()">🔄 SELECT</button>
       </div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div style="display:flex;gap:8px;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="display:flex;gap:8px;align-items:center;min-width:0;flex:1">
         <div class="avatar" id="bowlerAvatar" style="width:42px;height:42px;font-size:10px;border-color:#4285f4">BW</div>
-        <div>
+        <div style="min-width:0">
           <div style="font-size:13px;font-weight:900;color:#4285f4" id="bowlerName">Bowler 1</div>
           <div style="font-size:11px;font-weight:900;margin-top:2px" id="bowlerStats">0-0</div>
         </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <span id="bowlerEconPill" class="badge dark" style="font-size:8px;color:var(--cyan);border-color:var(--cyan);padding:3px 8px">ECON 0.00</span>
+        <div id="bowlerOversPill" style="font-size:8px;font-weight:800;color:var(--muted);margin-top:3px">0.0 OV</div>
       </div>
     </div>
     <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
@@ -586,6 +589,7 @@
     <select id="badgeShowcasePlayerSelect" onchange="renderTrophiesTab('badges')" style="padding:8px 12px;font-size:11px"></select>
   </div>
   <div id="trophyListGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"></div>
+  <div id="trophyExpandWrap" style="margin-top:8px"></div>
   <div id="noTrophies" style="text-align:center;color:var(--muted);padding:20px;font-size:10px">No trophies unlocked yet</div>
 </div>
 
@@ -597,47 +601,45 @@
     <div style="font-size:11px;font-weight:900;color:var(--gold);margin-bottom:8px">🎭 LIQUID THEMES</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
       <div id="themeBtn_oled" class="theme-card-btn active" onclick="setAppTheme('oled')">🌑 OLED Dark</div>
+      <div id="themeBtn_pearl" class="theme-card-btn theme-btn-pearl" onclick="setAppTheme('pearl')">🤍 Pearl Royal</div>
       <div id="themeBtn_ipl" class="theme-card-btn" onclick="setAppTheme('ipl')">💙 Royal IPL</div>
       <div id="themeBtn_turf" class="theme-card-btn" onclick="setAppTheme('turf')">🌿 Emerald Turf</div>
       <div id="themeBtn_cyber" class="theme-card-btn" onclick="setAppTheme('cyber')">💜 Cyber Neon</div>
       <div id="themeBtn_crimson" class="theme-card-btn" onclick="setAppTheme('crimson')">🔥 Crimson Fire</div>
-      <div id="themeBtn_matrix" class="theme-card-btn" onclick="setAppTheme('matrix')">💻 Matrix Hacker</div>
     </div>
 
+    <!-- Custom Gallery Wallpaper Studio (Play Store Safe) -->
     <div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
-        <span style="font-size:10px;font-weight:900;color:var(--cyan);letter-spacing:0.6px">🎌 ANIME 4K ULTRA EDITIONS</span>
-        <span class="badge gold" style="font-size:7px">25 WALLPAPERS • VFX</span>
+        <span style="font-size:10px;font-weight:900;color:var(--cyan);letter-spacing:0.5px">🖼️ CUSTOM GALLERY WALLPAPER</span>
+        <span id="customWpStatusBadge" class="badge dark" style="font-size:7px">DEFAULT</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">
-        <div id="themeBtn_jjk" class="theme-card-btn anime-theme-btn anime-btn-jjk" onclick="setAppTheme('jjk')">👁️ Jujutsu Kaisen</div>
-        <div id="themeBtn_demonslayer" class="theme-card-btn anime-theme-btn anime-btn-ds" onclick="setAppTheme('demonslayer')">🔥 Demon Slayer</div>
-        <div id="themeBtn_naruto" class="theme-card-btn anime-theme-btn anime-btn-naruto" onclick="setAppTheme('naruto')">🍥 Naruto</div>
-        <div id="themeBtn_aot" class="theme-card-btn anime-theme-btn anime-btn-aot" onclick="setAppTheme('aot')">⚔️ Attack on Titan</div>
-        <div id="themeBtn_sololeveling" class="theme-card-btn anime-theme-btn anime-btn-sl" style="grid-column:1 / -1" onclick="setAppTheme('sololeveling')">👑 SOLO LEVELING • SHADOW MONARCH</div>
+      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:6px;margin-bottom:8px">
+        <button type="button" class="btn gold uniform-btn" style="font-size:10px;min-height:38px" onclick="document.getElementById('customWallpaperFile').click()">📷 CHOOSE PHOTO</button>
+        <button type="button" class="btn red uniform-btn" style="font-size:10px;min-height:38px" onclick="clearCustomWallpaper()">🗑️ REMOVE</button>
+        <input type="file" id="customWallpaperFile" accept="image/*" style="display:none" onchange="handleCustomWallpaperUpload(this)">
       </div>
-    </div>
-
-    <!-- Unified Anime Wallpaper & VFX Studio Controls -->
-    <div id="animeWallpaperControls" style="display:none;margin-top:10px;padding:11px;border-radius:16px;background:rgba(255,255,255,0.045);border:1px solid var(--border-hi)">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span id="animeStudioTitle" style="font-size:9px;font-weight:900;color:var(--gold);letter-spacing:0.6px">🖼️ ANIME WALLPAPER STUDIO</span>
-        <div style="display:flex;align-items:center;gap:5px">
-          <button type="button" id="animeVfxToggleBtn" class="btn light" style="padding:3px 7px;font-size:8px;border-radius:99px" onclick="toggleAnimeVfx()">✨ VFX ON</button>
-          <span id="animeOpacityVal" class="badge gold" style="font-size:8px">36%</span>
+      <div id="customWallpaperControls" style="display:none;padding:10px;border-radius:14px;background:var(--pill-bg);border:1px solid var(--border)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-size:8.5px;font-weight:900;color:var(--muted)">VISIBILITY (OPACITY)</span>
+          <span id="customWpOpacityVal" class="badge gold" style="font-size:8px">32%</span>
         </div>
+        <input type="range" id="customWpOpacitySlider" min="10" max="75" value="32" oninput="setCustomWpOpacity(this.value)" style="width:100%;accent-color:var(--gold);margin-bottom:8px;cursor:pointer">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <span style="font-size:8.5px;font-weight:900;color:var(--muted)">BACKGROUND BLUR</span>
+          <span id="customWpBlurVal" class="badge dark" style="font-size:8px">0px</span>
+        </div>
+        <input type="range" id="customWpBlurSlider" min="0" max="12" value="0" oninput="setCustomWpBlur(this.value)" style="width:100%;accent-color:var(--cyan);cursor:pointer">
       </div>
-      <input type="range" id="animeOpacitySlider" min="12" max="70" value="36" oninput="setAnimeBgOpacity(this.value)" style="width:100%;accent-color:var(--gold);margin-bottom:8px;cursor:pointer">
-      <div style="font-size:8px;font-weight:900;color:var(--muted);margin-bottom:5px">SELECT BACKGROUND ARTWORK (AUTO CHANGES PER PAGE):</div>
-      <div id="animeWallpaperBtnGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px"></div>
     </div>
   </div>
 
   <div class="glass">
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">🎙️ AI Voice Commentary</div><div style="font-size:9px;color:var(--muted)">Stadium announcements</div></div><div class="toggle on" id="voiceToggle" onclick="toggleSetting('voice')"></div></div>
-    <div class="settings-item"><div><div style="font-weight:800;font-size:12px">🔊 Pro Stadium SFX</div><div style="font-size:9px;color:var(--muted)">Bat crack, crowd roar & wicket FX</div></div><div class="toggle on" id="sfxToggle" onclick="toggleSetting('sfx')"></div></div>
+    <div class="settings-item"><div><div style="font-weight:800;font-size:12px">🔊 Pro Stadium SFX</div><div style="font-size:9px;color:var(--muted)">Bat crack, crowd roar &amp; wicket FX</div></div><div style="display:flex;align-items:center;gap:7px"><button type="button" class="btn light" style="padding:4px 8px;font-size:8px;border-radius:99px" onclick="previewStadiumSFX()">🔊 TEST</button><div class="toggle on" id="sfxToggle" onclick="toggleSetting('sfx')"></div></div></div>
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
+    <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -822,12 +824,13 @@
     <button class="close-x" onclick="closeSpectatorHub()">✕</button>
     <div style="font-size:16px;font-weight:900;text-align:center;margin-bottom:10px">📡 LIVE LINK & QR HUB</div>
     <div style="background:var(--pill-bg);padding:12px;border-radius:16px;border:1.5px solid var(--gold);margin-bottom:10px;text-align:center">
-      <div style="font-size:9px;font-weight:900;color:var(--gold)">ROOM CODE & QR</div>
-      <div id="hostRoomCodeDisplay" style="font-size:24px;font-weight:900;margin:2px 0;letter-spacing:3px">OFFLINE</div>
+      <div style="font-size:9px;font-weight:900;color:var(--gold)">HOST LIVE ROOM QR &amp; LINK</div>
+      <div id="hostRoomCodeDisplay" style="font-size:20px;font-weight:900;margin:4px 0;letter-spacing:2px">NO LIVE MATCH</div>
+      <div id="spectatorNoMatchNotice" style="font-size:10px;color:var(--muted);line-height:1.4;margin:4px 0 2px">Start a <b>Public</b> or <b>Private</b> Live Match first to generate a Live Room QR code &amp; shareable link.</div>
       <div id="spectatorQRBox" class="qr-frame" style="display:none"><img id="spectatorQRImg" alt="Live QR"></div>
       <div id="spectatorDirectUrlBox" style="display:none;font-size:9px;color:var(--cyan);word-break:break-all;background:rgba(0,0,0,0.3);padding:6px;border-radius:8px;margin:6px 0"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-        <button class="btn gold uniform-btn" onclick="startHostingRoom()">📡 GENERATE QR</button>
+      <div id="spectatorHostActionsWrap" style="display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+        <button class="btn gold uniform-btn" onclick="copySpectatorRoomUrl()">📋 COPY LINK</button>
         <button class="btn dark uniform-btn" style="background:#25D366;color:#111;border:none" onclick="shareClickableSpectatorLink()">📲 WHATSAPP</button>
       </div>
     </div>
@@ -855,18 +858,29 @@
 <div id="overSummaryModal" class="modal" onclick="closeOverSummary()"><div class="modal-content" style="padding:16px;padding-top:42px;text-align:center" onclick="event.stopPropagation()"><button class="close-x" onclick="closeOverSummary()">✕</button><div id="overSummaryTitle" style="font-size:16px;font-weight:900">OVER SUMMARY</div><div id="overSummaryBalls" style="display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap"></div><div id="overSummaryRuns" style="font-size:14px;font-weight:900;margin-top:10px;color:var(--gold)"></div><button class="btn gold uniform-btn" style="width:100%;margin-top:12px" onclick="closeOverSummary()">Continue →</button></div></div>
 <div id="liveLinkModal" class="modal" onclick="closeLiveLink()"><div class="modal-content" style="padding:16px;padding-top:42px;text-align:center" onclick="event.stopPropagation()"><button class="close-x" onclick="closeLiveLink()">✕</button><div style="font-size:14px;font-weight:900;color:var(--gold)">📡 LIVE LINK & QR</div><div id="modalQRWrap" class="qr-frame" style="display:none"><img id="modalQRImg" alt="Live QR"></div><div id="liveLinkText" style="margin-top:10px;background:var(--pill-bg);padding:10px;border-radius:12px;font-size:11px;white-space:pre-wrap;word-break:break-word;text-align:left"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px"><button class="btn gold uniform-btn" onclick="copyLiveLink()">📋 COPY</button><button class="btn dark uniform-btn" style="background:#25D366;color:#111;border:none" onclick="shareLiveLinkWhatsApp()">📲 WHATSAPP</button></div></div></div>
 <div id="ballEditModal" class="modal" onclick="closeBallEdit()"><div class="modal-content" style="padding:16px" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:900">🎬 BALL TIMELINE</div><button class="btn light" onclick="closeBallEdit()">✕</button></div><div id="ballEditList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto"></div></div></div>
-<div id="liveGraphsModal" class="modal" onclick="closeLiveGraphsModal()"><div class="modal-content" style="padding:16px;padding-top:46px" onclick="event.stopPropagation()"><button class="close-x" onclick="closeLiveGraphsModal()">✕</button><div style="font-size:15px;font-weight:900;text-align:center">📈 LIVE CHARTS</div><div style="font-size:10px;font-weight:900;margin-top:8px;color:var(--gold)">WORM COMPARISON</div><canvas id="liveWormCanvas" class="chart-canvas" width="360" height="165"></canvas><div style="font-size:10px;font-weight:900;margin-top:12px;color:var(--cyan)">MANHATTAN OVER-BY-OVER</div><canvas id="liveRunBarCanvas" class="chart-canvas" width="360" height="150"></canvas><button class="btn gold uniform-btn" style="width:100%;margin-top:12px" onclick="closeLiveGraphsModal()">BACK TO MATCH</button></div></div>
+<div id="liveGraphsModal" class="modal" onclick="closeLiveGraphsModal()">
+  <div class="modal-content" style="padding:16px;padding-top:46px" onclick="event.stopPropagation()">
+    <button class="close-x" onclick="closeLiveGraphsModal()">✕</button>
+    <div style="font-size:15px;font-weight:900;text-align:center">📈 LIVE CHARTS &amp; RUN RATE INSIGHTS</div>
+    <div id="liveGraphInsightsGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:10px"></div>
+    <div style="font-size:10px;font-weight:900;margin-top:10px;color:var(--gold)">WORM COMPARISON</div>
+    <canvas id="liveWormCanvas" class="chart-canvas" width="360" height="160"></canvas>
+    <div style="font-size:10px;font-weight:900;margin-top:12px;color:var(--cyan)">MANHATTAN OVER-BY-OVER</div>
+    <canvas id="liveRunBarCanvas" class="chart-canvas" width="360" height="145"></canvas>
+    <button class="btn gold uniform-btn" style="width:100%;margin-top:12px" onclick="closeLiveGraphsModal()">BACK TO MATCH</button>
+  </div>
+</div>
 
-<!-- 9:16 Social Media Story Poster & Certificate Modal -->
+<!-- 1:1 Square HD Match Poster Modal -->
 <div id="certificateModal" class="modal" style="z-index:20000" onclick="closeCertificate()">
-  <div class="modal-content" style="padding:0;overflow:hidden;max-width:360px" onclick="event.stopPropagation()">
+  <div class="modal-content" style="padding:0;overflow:hidden;max-width:380px" onclick="event.stopPropagation()">
     <button class="close-x" onclick="closeCertificate()">✕</button>
     <div style="padding:14px;padding-top:44px">
-      <div style="font-size:14px;font-weight:900;text-align:center;color:var(--gold);margin-bottom:8px">📸 9:16 SOCIAL STORY POSTER</div>
-      <canvas id="certificateCanvas" width="1080" height="1920" style="width:100%;max-height:58vh;object-fit:contain;border-radius:16px;border:1.5px solid var(--gold);background:#05060d;display:block;margin:0 auto"></canvas>
+      <div style="font-size:14px;font-weight:900;text-align:center;color:var(--gold);margin-bottom:8px">📸 1:1 HD MATCH POSTER</div>
+      <canvas id="certificateCanvas" width="1080" height="1080" style="width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:18px;border:1.5px solid var(--gold);background:#05060d;display:block;margin:0 auto;box-shadow:0 12px 30px rgba(0,0,0,0.6)"></canvas>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-        <button class="btn gold uniform-btn" onclick="downloadCertificate()">📥 SAVE HD STORY</button>
-        <button class="btn dark uniform-btn" style="background:#25D366;color:#111;border:none" onclick="shareCertificateWhatsApp()">📲 SHARE STORY</button>
+        <button class="btn gold uniform-btn" onclick="downloadCertificate()">📥 SAVE 1:1 HD</button>
+        <button class="btn dark uniform-btn" style="background:#25D366;color:#111;border:none" onclick="shareCertificateWhatsApp()">📲 SHARE POST</button>
       </div>
     </div>
   </div>
@@ -887,7 +901,7 @@
       <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid var(--cyan)"><b>🕸️ Pro Spider / Radar Charts:</b> 6-Axis hexagonal skill polygons (Power, Consistency, Strike Rate, Wickets, Experience & Win Impact) for every player & H2H comparison.</div>
       <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid #00e676"><b>🤖 Live AI Win Predictor:</b> Real-time win probability percentage bar calculated dynamically after every ball.</div>
       <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid #a855f7"><b>🏆 Auto NRR League Engine:</b> Interactive tournament fixtures with automatic Points Table & Net Run Rate (NRR) + Grand Final generator.</div>
-      <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid var(--gold)"><b>📸 9:16 HD Story Poster:</b> Instant 1080×1920 vertical match summary poster generator for WhatsApp Status, TikTok & Instagram Stories.</div>
+      <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid var(--gold)"><b>📸 1:1 HD Match Poster:</b> Instant 1080×1080 broadcast-grade square match summary poster generator for Instagram, WhatsApp & Facebook.</div>
       <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid #ff2d55"><b>🔊 Pro Stadium Synthesizer & Voice:</b> 100% copyright-free Web Audio bat cracks, crowd roars, trumpets, stump shatters & hands-free voice scoring.</div>
       <div style="padding:8px 10px;background:var(--pill-bg);border-radius:11px;border-left:3px solid var(--cyan)"><b>🎖️ 113 Career Badges & Live TV:</b> Unlockable milestone badges, Worm & Manhattan charts, QR Live Spectator TV & Google Cloud Backup.</div>
     </div>

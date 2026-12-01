@@ -1,3 +1,4 @@
+var currentActivePageId = 'home';
 /* ==========================================================================
    CRIC CLASH • PRO LIQUID BROADCAST EDITION (COMPLETE script.js - V3 BALL-BY-BALL SAVE & RESUME)
    ========================================================================== */
@@ -24,8 +25,8 @@ try {
 } catch (e) {}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', animeOpacity: 36, animeVfx: true, animeWallpapers: {} };
-var APP_THEMES = ['oled', 'ipl', 'turf', 'cyber', 'crimson', 'matrix', 'jjk', 'demonslayer', 'naruto', 'aot', 'sololeveling'];
+var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', customWpOpacity: 32, customWpBlur: 0 };
+var APP_THEMES = ['oled', 'pearl', 'ipl', 'turf', 'cyber', 'crimson'];
 var PAGE_ORDER = ['home', 'profiles', 'leader', 'league', 'trophy', 'settings'];
 var lastPageIndex = 0;
 
@@ -61,6 +62,17 @@ function getReadableThemeColor(hex) {
     var g = parseInt(clean.substring(2, 4), 16) || 0;
     var b = parseInt(clean.substring(4, 6), 16) || 0;
     var lum = (0.299 * r + 0.587 * g + 0.114 * b);
+    var isLightTheme = document.body && document.body.classList.contains('theme-pearl');
+    if (isLightTheme) {
+        if (lum > 155) {
+            var factor = 0.52;
+            r = Math.max(0, Math.round(r * factor));
+            g = Math.max(0, Math.round(g * factor));
+            b = Math.max(0, Math.round(b * factor));
+            return 'rgb(' + r + ',' + g + ',' + b + ')';
+        }
+        return hex;
+    }
     if (lum < 105) {
         var boost = 125 - lum;
         r = Math.min(255, Math.round(r + boost * 1.15));
@@ -235,137 +247,254 @@ function closeCustomDialog() {
     customDialogCallback = null;
 }
 
-/* ================== 100% COPYRIGHT-FREE PRO STADIUM SFX SYNTHESIZER ================== */
+/* ================== 100% COPYRIGHT-FREE PRO STADIUM SFX SYNTHESIZER (PRO MOBILE FIXED) ================== */
+var masterSfxCompressor = null;
+
 function ensureAudioContext() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
     if (!sharedAudioCtx) {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) sharedAudioCtx = new AC();
+        sharedAudioCtx = new AC();
     }
-    if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-        sharedAudioCtx.resume();
+    if (sharedAudioCtx && !masterSfxCompressor && sharedAudioCtx.createDynamicsCompressor) {
+        try {
+            masterSfxCompressor = sharedAudioCtx.createDynamicsCompressor();
+            masterSfxCompressor.threshold.setValueAtTime(-14, sharedAudioCtx.currentTime);
+            masterSfxCompressor.knee.setValueAtTime(18, sharedAudioCtx.currentTime);
+            masterSfxCompressor.ratio.setValueAtTime(6, sharedAudioCtx.currentTime);
+            masterSfxCompressor.connect(sharedAudioCtx.destination);
+        } catch (e) { masterSfxCompressor = null; }
     }
     return sharedAudioCtx;
 }
 
+function getSfxOutNode(ctx) {
+    return masterSfxCompressor || ctx.destination;
+}
+
+function runWithAudioCtx(callback) {
+    try {
+        var ctx = ensureAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') {
+            ctx.resume().then(function() {
+                try { callback(ctx); } catch (e) {}
+            }).catch(function() {});
+        } else {
+            callback(ctx);
+        }
+    } catch (e) {}
+}
+
+// Keep AudioContext unlocked on any user gesture on mobile & desktop
+['pointerdown', 'touchstart', 'click'].forEach(function(evtName) {
+    window.addEventListener(evtName, function() {
+        if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume().catch(function() {});
+        }
+    }, { passive: true });
+});
+
 function playCrowdCheerBuffer(ctx, duration, peakGain) {
     try {
+        var out = getSfxOutNode(ctx);
         var bufferSize = Math.floor(ctx.sampleRate * duration);
         var buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         var data = buffer.getChannelData(0);
         var b0 = 0, b1 = 0, b2 = 0;
         for (var i = 0; i < bufferSize; i++) {
             var white = Math.random() * 2 - 1;
-            b0 = 0.997 * b0 + white * 0.029;
-            b1 = 0.985 * b1 + white * 0.032;
-            b2 = 0.950 * b2 + white * 0.048;
-            data[i] = (b0 + b1 + b2 + white * 0.015) * 3.2;
+            b0 = 0.996 * b0 + white * 0.032;
+            b1 = 0.982 * b1 + white * 0.038;
+            b2 = 0.945 * b2 + white * 0.055;
+            data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.025) * 3.8));
         }
         var noise = ctx.createBufferSource();
         noise.buffer = buffer;
+
         var filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(950, ctx.currentTime);
-        filter.Q.setValueAtTime(0.75, ctx.currentTime);
+        var now = ctx.currentTime;
+        filter.frequency.setValueAtTime(780, now);
+        filter.frequency.exponentialRampToValueAtTime(1320, now + Math.min(0.45, duration * 0.35));
+        filter.frequency.exponentialRampToValueAtTime(860, now + duration);
+        filter.Q.setValueAtTime(0.68, now);
 
         var gain = ctx.createGain();
-        var now = ctx.currentTime;
         gain.gain.setValueAtTime(0.01, now);
-        gain.gain.linearRampToValueAtTime(peakGain || 0.25, now + 0.14);
+        gain.gain.linearRampToValueAtTime(peakGain || 0.45, now + 0.12);
         gain.gain.exponentialRampToValueAtTime(0.008, now + duration);
 
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(out);
         noise.start(now);
         noise.stop(now + duration);
     } catch (e) {}
 }
 
-function playBatCrackEffect(ctx) {
+function playBatCrackEffect(ctx, powerScale) {
     try {
+        var out = getSfxOutNode(ctx);
         var now = ctx.currentTime;
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(320, now);
-        osc.frequency.exponentialRampToValueAtTime(65, now + 0.055);
-        gain.gain.setValueAtTime(0.45, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.065);
+        var pwr = powerScale || 1.0;
+
+        // Layer 1: Crisp Willow-on-Leather Transient Snap (cuts clearly on mobile speakers!)
+        var snapLen = Math.floor(ctx.sampleRate * 0.055);
+        var snapBuf = ctx.createBuffer(1, snapLen, ctx.sampleRate);
+        var snapData = snapBuf.getChannelData(0);
+        for (var i = 0; i < snapLen; i++) {
+            var env = Math.pow(1 - (i / snapLen), 2.8);
+            snapData[i] = (Math.random() * 2 - 1) * env;
+        }
+        var snapSrc = ctx.createBufferSource();
+        snapSrc.buffer = snapBuf;
+        var snapFilter = ctx.createBiquadFilter();
+        snapFilter.type = 'bandpass';
+        snapFilter.frequency.setValueAtTime(2250, now);
+        snapFilter.Q.setValueAtTime(1.3, now);
+        var snapGain = ctx.createGain();
+        snapGain.gain.setValueAtTime(0.95 * pwr, now);
+        snapGain.gain.exponentialRampToValueAtTime(0.01, now + 0.052);
+        snapSrc.connect(snapFilter);
+        snapFilter.connect(snapGain);
+        snapGain.connect(out);
+        snapSrc.start(now);
+        snapSrc.stop(now + 0.056);
+
+        // Layer 2: Woody Sweet-Spot Knock (Dual Resonant Harmonics)
+        [1420, 840].forEach(function(freq, idx) {
+            var o = ctx.createOscillator();
+            var g = ctx.createGain();
+            o.type = idx === 0 ? 'triangle' : 'sine';
+            o.frequency.setValueAtTime(freq, now);
+            o.frequency.exponentialRampToValueAtTime(freq * 0.42, now + 0.068);
+            g.gain.setValueAtTime((idx === 0 ? 0.52 : 0.42) * pwr, now);
+            g.gain.exponentialRampToValueAtTime(0.008, now + 0.07);
+            o.connect(g);
+            g.connect(out);
+            o.start(now);
+            o.stop(now + 0.075);
+        });
+
+        // Layer 3: Ball Punch Body
+        var bodyOsc = ctx.createOscillator();
+        var bodyGain = ctx.createGain();
+        bodyOsc.type = 'triangle';
+        bodyOsc.frequency.setValueAtTime(290, now);
+        bodyOsc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+        bodyGain.gain.setValueAtTime(0.65 * pwr, now);
+        bodyGain.gain.exponentialRampToValueAtTime(0.01, now + 0.065);
+        bodyOsc.connect(bodyGain);
+        bodyGain.connect(out);
+        bodyOsc.start(now);
+        bodyOsc.stop(now + 0.07);
+    } catch (e) {}
+}
+
+function playWicketShatter(ctx) {
+    try {
+        var out = getSfxOutNode(ctx);
+        var now = ctx.currentTime;
+        // 3 staggered woody stump/bail hits
+        [0, 0.048, 0.105].forEach(function(delay, idx) {
+            var t0 = now + delay;
+            var clackLen = Math.floor(ctx.sampleRate * 0.065);
+            var buf = ctx.createBuffer(1, clackLen, ctx.sampleRate);
+            var d = buf.getChannelData(0);
+            for (var i = 0; i < clackLen; i++) {
+                d[i] = (Math.random() * 2 - 1) * Math.pow(1 - (i / clackLen), 2.2);
+            }
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            var flt = ctx.createBiquadFilter();
+            flt.type = 'bandpass';
+            flt.frequency.setValueAtTime(1650 - idx * 240, t0);
+            flt.Q.setValueAtTime(2.0, t0);
+            var gn = ctx.createGain();
+            gn.gain.setValueAtTime(0.85, t0);
+            gn.gain.exponentialRampToValueAtTime(0.01, t0 + 0.065);
+            src.connect(flt); flt.connect(gn); gn.connect(out);
+            src.start(t0); src.stop(t0 + 0.07);
+
+            var o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'square';
+            o.frequency.setValueAtTime(520 - idx * 100, t0);
+            o.frequency.exponentialRampToValueAtTime(135, t0 + 0.085);
+            g.gain.setValueAtTime(0.32, t0);
+            g.gain.exponentialRampToValueAtTime(0.01, t0 + 0.09);
+            o.connect(g); g.connect(out);
+            o.start(t0); o.stop(t0 + 0.095);
+        });
     } catch (e) {}
 }
 
 function playSFX(type) {
     if (!settings.sfx) return;
-    try {
-        var ctx = ensureAudioContext();
-        if (!ctx) return;
+    runWithAudioCtx(function(ctx) {
+        var out = getSfxOutNode(ctx);
         var now = ctx.currentTime;
 
         if (type === 'four') {
-            playBatCrackEffect(ctx);
-            playCrowdCheerBuffer(ctx, 1.25, 0.22);
+            playBatCrackEffect(ctx, 1.15);
+            playCrowdCheerBuffer(ctx, 1.35, 0.44);
             [523.25, 659.25, 783.99, 1046.5].forEach(function(freq, idx) {
                 var o = ctx.createOscillator(), g = ctx.createGain();
                 o.type = 'triangle';
-                o.frequency.setValueAtTime(freq, now + idx * 0.07);
-                g.gain.setValueAtTime(0.18, now + idx * 0.07);
-                g.gain.exponentialRampToValueAtTime(0.008, now + idx * 0.07 + 0.25);
-                o.connect(g); g.connect(ctx.destination);
-                o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.26);
+                o.frequency.setValueAtTime(freq, now + 0.05 + idx * 0.065);
+                g.gain.setValueAtTime(0.28, now + 0.05 + idx * 0.065);
+                g.gain.exponentialRampToValueAtTime(0.008, now + 0.05 + idx * 0.065 + 0.26);
+                o.connect(g); g.connect(out);
+                o.start(now + 0.05 + idx * 0.065); o.stop(now + 0.05 + idx * 0.065 + 0.28);
             });
         } else if (type === 'six') {
-            playBatCrackEffect(ctx);
-            playCrowdCheerBuffer(ctx, 1.9, 0.34);
+            playBatCrackEffect(ctx, 1.3);
+            playCrowdCheerBuffer(ctx, 1.95, 0.56);
             [440, 554.37, 659.25, 880, 1108.73].forEach(function(freq, idx) {
                 var o = ctx.createOscillator(), g = ctx.createGain();
                 o.type = 'sawtooth';
-                o.frequency.setValueAtTime(freq, now + idx * 0.08);
-                g.gain.setValueAtTime(0.16, now + idx * 0.08);
-                g.gain.exponentialRampToValueAtTime(0.008, now + idx * 0.08 + 0.36);
-                o.connect(g); g.connect(ctx.destination);
-                o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 0.38);
+                o.frequency.setValueAtTime(freq, now + 0.06 + idx * 0.075);
+                g.gain.setValueAtTime(0.24, now + 0.06 + idx * 0.075);
+                g.gain.exponentialRampToValueAtTime(0.008, now + 0.06 + idx * 0.075 + 0.36);
+                o.connect(g); g.connect(out);
+                o.start(now + 0.06 + idx * 0.075); o.stop(now + 0.06 + idx * 0.075 + 0.38);
             });
         } else if (type === 'wicket') {
-            [0, 0.05, 0.11].forEach(function(delay, idx) {
-                var o = ctx.createOscillator(), g = ctx.createGain();
-                o.type = 'square';
-                o.frequency.setValueAtTime(420 - idx * 90, now + delay);
-                o.frequency.exponentialRampToValueAtTime(85, now + delay + 0.09);
-                g.gain.setValueAtTime(0.28, now + delay);
-                g.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.1);
-                o.connect(g); g.connect(ctx.destination);
-                o.start(now + delay); o.stop(now + delay + 0.11);
-            });
-            playCrowdCheerBuffer(ctx, 1.4, 0.25);
+            playWicketShatter(ctx);
+            playCrowdCheerBuffer(ctx, 1.45, 0.46);
         } else if (type === 'siren') {
             var osc = ctx.createOscillator(), gain = ctx.createGain();
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(420, now);
-            osc.frequency.linearRampToValueAtTime(880, now + 0.25);
-            osc.frequency.linearRampToValueAtTime(420, now + 0.5);
-            gain.gain.setValueAtTime(0.2, now);
-            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
-            osc.connect(gain); gain.connect(ctx.destination);
-            osc.start(now); osc.stop(now + 0.56);
+            osc.frequency.setValueAtTime(460, now);
+            osc.frequency.linearRampToValueAtTime(920, now + 0.24);
+            osc.frequency.linearRampToValueAtTime(460, now + 0.48);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.52);
+            osc.connect(gain); gain.connect(out);
+            osc.start(now); osc.stop(now + 0.54);
         } else if (type === 'win') {
-            playCrowdCheerBuffer(ctx, 2.4, 0.36);
+            playCrowdCheerBuffer(ctx, 2.4, 0.58);
             [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach(function(freq, idx) {
                 var o = ctx.createOscillator(), g = ctx.createGain();
                 o.type = 'triangle';
                 o.frequency.setValueAtTime(freq, now + idx * 0.11);
-                g.gain.setValueAtTime(0.22, now + idx * 0.11);
-                g.gain.exponentialRampToValueAtTime(0.008, now + idx * 0.11 + 0.32);
-                o.connect(g); g.connect(ctx.destination);
-                o.start(now + idx * 0.11); o.stop(now + idx * 0.11 + 0.34);
+                g.gain.setValueAtTime(0.32, now + idx * 0.11);
+                g.gain.exponentialRampToValueAtTime(0.008, now + idx * 0.11 + 0.34);
+                o.connect(g); g.connect(out);
+                o.start(now + idx * 0.11); o.stop(now + idx * 0.11 + 0.36);
             });
         } else {
-            playBatCrackEffect(ctx);
+            playBatCrackEffect(ctx, 0.95);
         }
-    } catch (e) {}
+    });
+}
+
+function previewStadiumSFX() {
+    var prev = settings.sfx;
+    settings.sfx = true;
+    playSFX('four');
+    settings.sfx = prev;
+    showToast('🏏 Pro Stadium Bat Crack & Crowd SFX!');
 }
 
 /* ================== CLEAN VOICE COMMENTARY ================== */
@@ -404,6 +533,9 @@ function speakCommentary(text) {
         u.rate = 1.06;
         u.pitch = 1.05;
         u.volume = 1.0;
+        u.onstart = function() { ttsMuteMicUntil = Date.now() + 3200; };
+        u.onend = function() { ttsMuteMicUntil = Date.now() + 350; };
+        ttsMuteMicUntil = Date.now() + 2600;
         window.speechSynthesis.speak(u);
     } catch (e) {}
 }
@@ -418,27 +550,6 @@ function testVoiceAudio() {
 }
 
 /* ================== SUBTLE TOP CONFETTI & SLEEK MILESTONE BANNER ================== */
-function triggerAnimeImpactFlash(type) {
-    var ov = document.getElementById('impactRippleOverlay');
-    if (!ov || !isAnimeTheme(settings.appTheme)) return;
-    var themeColors = {
-        jjk:          { four: '#00e5ff', six: '#c084fc', wicket: '#ff1e56', win: '#c084fc' },
-        demonslayer:  { four: '#00d4ff', six: '#ff7b29', wicket: '#ff2d55', win: '#ff7b29' },
-        naruto:       { four: '#38bdf8', six: '#ffaa00', wicket: '#ff1744', win: '#ffaa00' },
-        aot:          { four: '#34d399', six: '#fbbf24', wicket: '#ef4444', win: '#34d399' },
-        sololeveling: { four: '#38e8ff', six: '#a855f7', wicket: '#ff2d55', win: '#a855f7' }
-    };
-    var pal = themeColors[settings.appTheme] || themeColors.jjk;
-    ov.style.setProperty('--impact-col', pal[type] || pal.six);
-    ov.classList.remove('anime-impact-flash');
-    void ov.offsetWidth;
-    ov.classList.add('anime-impact-flash');
-    setTimeout(function() {
-        ov.classList.remove('anime-impact-flash');
-        ov.style.display = 'none';
-    }, 750);
-}
-
 function triggerImpactEffect(type) {
     if (type === 'win') {
         launchConfetti(22);
@@ -908,6 +1019,7 @@ function getResolvedOversValue(selectId, inputId) {
 }
 
 function showPage(pageId) {
+    currentActivePageId = pageId;
     var nextIdx = PAGE_ORDER.indexOf(pageId);
     var isGoingLeft = (nextIdx !== -1 && nextIdx < lastPageIndex);
     if (nextIdx !== -1) lastPageIndex = nextIdx;
@@ -940,179 +1052,111 @@ function showPage(pageId) {
     if (pageId === 'leader') renderLeader(currentTab);
     if (pageId === 'league') renderLeagues();
     if (pageId === 'trophy') renderTrophiesTab(currentTrophyTab);
-    applyAnimeWallpaperForPage(pageId);
 }
 
-var ANIME_THEME_CONFIG = {
-    jjk: {
-        title: '👁️ JUJUTSU KAISEN STUDIO',
-        items: [
-            { id: '1', label: '🟣 Yuta & Rika', url: 'assets/anime/jjk/jjk-1.webp' },
-            { id: '2', label: '🩵 Sukuna Fire', url: 'assets/anime/jjk/jjk-2.webp' },
-            { id: '3', label: '⚔️ JJK Squad',   url: 'assets/anime/jjk/jjk-3.webp' },
-            { id: '4', label: '🗡️ Toji',        url: 'assets/anime/jjk/jjk-4.webp' },
-            { id: '5', label: '🩸 Yuji/Sukuna', url: 'assets/anime/jjk/jjk-5.webp' }
-        ],
-        pageMap: { home: '1', match: '2', profiles: '4', leader: '4', league: '5', trophy: '3', settings: '3' }
-    },
-    demonslayer: {
-        title: '🔥 DEMON SLAYER STUDIO',
-        items: [
-            { id: '1', label: '🌊 Tanjiro',     url: 'assets/anime/ds/ds-1.webp' },
-            { id: '2', label: '❄️ Akaza',       url: 'assets/anime/ds/ds-2.webp' },
-            { id: '3', label: '💧 Giyu & Tanji',url: 'assets/anime/ds/ds-3.webp' },
-            { id: '4', label: '🏯 Hashira',     url: 'assets/anime/ds/ds-4.webp' },
-            { id: '5', label: '👁️ Akaza Eye',   url: 'assets/anime/ds/ds-5.webp' }
-        ],
-        pageMap: { home: '3', match: '1', profiles: '2', leader: '5', league: '4', trophy: '4', settings: '2' }
-    },
-    naruto: {
-        title: '🍥 NARUTO STUDIO',
-        items: [
-            { id: '1', label: '⚡ Kakashi',     url: 'assets/anime/naruto/naruto-1.webp' },
-            { id: '2', label: '🌅 Minato',      url: 'assets/anime/naruto/naruto-2.webp' },
-            { id: '3', label: '🍥 Legacy',      url: 'assets/anime/naruto/naruto-3.webp' },
-            { id: '4', label: '✨ Six Paths',   url: 'assets/anime/naruto/naruto-4.webp' },
-            { id: '5', label: '🩸 Madara',      url: 'assets/anime/naruto/naruto-5.webp' }
-        ],
-        pageMap: { home: '4', match: '5', profiles: '1', leader: '2', league: '3', trophy: '3', settings: '2' }
-    },
-    aot: {
-        title: '⚔️ ATTACK ON TITAN STUDIO',
-        items: [
-            { id: '1', label: '🗡️ Levi Stare',  url: 'assets/anime/aot/aot-1.webp' },
-            { id: '2', label: '🔥 Colossal',    url: 'assets/anime/aot/aot-2.webp' },
-            { id: '3', label: '⚡ Eren Titan',  url: 'assets/anime/aot/aot-3.webp' },
-            { id: '4', label: '🦅 Survey ODM',  url: 'assets/anime/aot/aot-4.webp' },
-            { id: '5', label: '🌧️ Levi Blade',  url: 'assets/anime/aot/aot-5.webp' }
-        ],
-        pageMap: { home: '2', match: '3', profiles: '1', leader: '5', league: '4', trophy: '4', settings: '1' }
-    },
-    sololeveling: {
-        title: '👑 SOLO LEVELING STUDIO',
-        items: [
-            { id: '1', label: '👑 Throne',      url: 'assets/anime/sl/sl-1.webp' },
-            { id: '2', label: '🟣 Monarch',     url: 'assets/anime/sl/sl-2.webp' },
-            { id: '3', label: '🩵 Blue Aura',   url: 'assets/anime/sl/sl-3.webp' },
-            { id: '4', label: '🖤 Shadow Walk', url: 'assets/anime/sl/sl-4.webp' },
-            { id: '5', label: '🩸 Igris',       url: 'assets/anime/sl/sl-5.webp' }
-        ],
-        pageMap: { home: '2', match: '5', profiles: '3', leader: '4', league: '1', trophy: '1', settings: '3' }
-    }
-};
+/* ================== CUSTOM GALLERY WALLPAPER STUDIO (ZERO VFX) ================== */
+var CUSTOM_WP_STORAGE_KEY = 'cric_custom_wallpaper_v10';
 
-var animeActiveSlideSlot = 'A';
-var animeLastAppliedUrl = '';
-var currentActivePageId = 'home';
+function applySavedCustomWallpaper() {
+    var imgEl = document.getElementById('customBgImg');
+    var ctrlBox = document.getElementById('customWallpaperControls');
+    var badge = document.getElementById('customWpStatusBadge');
+    var dataUrl = '';
+    try { dataUrl = localStorage.getItem(CUSTOM_WP_STORAGE_KEY) || ''; } catch (e) {}
 
-function isAnimeTheme(t) {
-    return Boolean(t && ANIME_THEME_CONFIG[t]);
-}
-
-function getSelectedAnimeWpMode(themeKey) {
-    if (!settings.animeWallpapers || typeof settings.animeWallpapers !== 'object') settings.animeWallpapers = {};
-    return settings.animeWallpapers[themeKey] || 'auto';
-}
-
-function applyAnimeWallpaperForPage(pageId) {
-    if (pageId) currentActivePageId = pageId;
-    var t = settings.appTheme;
-    if (!isAnimeTheme(t)) return;
-    var cfg = ANIME_THEME_CONFIG[t];
-    var mode = getSelectedAnimeWpMode(t);
-    var itemId = (mode === 'auto') ? (cfg.pageMap[currentActivePageId] || '1') : mode;
-    var found = cfg.items.find(function(x) { return x.id === itemId; }) || cfg.items[0];
-    var url = found ? found.url : '';
-    if (!url || url === animeLastAppliedUrl) return;
-    animeLastAppliedUrl = url;
-
-    var slideA = document.getElementById('animeSlideA');
-    var slideB = document.getElementById('animeSlideB');
-    if (!slideA || !slideB) return;
-
-    if (animeActiveSlideSlot === 'A') {
-        slideB.style.backgroundImage = "url('" + url + "')";
-        slideB.classList.add('active');
-        slideA.classList.remove('active');
-        animeActiveSlideSlot = 'B';
+    if (dataUrl && imgEl) {
+        imgEl.style.backgroundImage = "url('" + dataUrl + "')";
+        document.body.setAttribute('data-custom-wp', 'true');
+        if (ctrlBox) ctrlBox.style.display = 'block';
+        if (badge) { badge.textContent = 'ACTIVE'; badge.className = 'badge gold'; }
+        setCustomWpOpacity(settings.customWpOpacity || 32, true);
+        setCustomWpBlur(settings.customWpBlur || 0, true);
     } else {
-        slideA.style.backgroundImage = "url('" + url + "')";
-        slideA.classList.add('active');
-        slideB.classList.remove('active');
-        animeActiveSlideSlot = 'A';
+        if (imgEl) imgEl.style.backgroundImage = '';
+        document.body.removeAttribute('data-custom-wp');
+        if (ctrlBox) ctrlBox.style.display = 'none';
+        if (badge) { badge.textContent = 'DEFAULT'; badge.className = 'badge dark'; }
     }
 }
 
-function renderAnimeWallpaperStudioButtons(themeKey) {
-    var cfg = ANIME_THEME_CONFIG[themeKey];
-    var grid = document.getElementById('animeWallpaperBtnGrid');
-    var titleEl = document.getElementById('animeStudioTitle');
-    if (!cfg || !grid) return;
-    if (titleEl) titleEl.textContent = cfg.title;
-    var curMode = getSelectedAnimeWpMode(themeKey);
-    var htmlBtns = '<button type="button" class="btn light anime-wp-btn ' + (curMode === 'auto' ? 'active' : '') + '" style="padding:6px 4px;font-size:8px" onclick="setAnimeWallpaperMode(\'auto\')">⚡ Auto/Page</button>';
-    cfg.items.forEach(function(it) {
-        htmlBtns += '<button type="button" class="btn light anime-wp-btn ' + (curMode === it.id ? 'active' : '') + '" style="padding:6px 4px;font-size:8px" onclick="setAnimeWallpaperMode(\'' + it.id + '\')">' + it.label + '</button>';
-    });
-    grid.innerHTML = htmlBtns;
+function handleCustomWallpaperUpload(input) {
+    var file = input && input.files && input.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+            var maxDim = 1280;
+            var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var compressed = canvas.toDataURL('image/jpeg', 0.84);
+            try {
+                localStorage.setItem(CUSTOM_WP_STORAGE_KEY, compressed);
+                applySavedCustomWallpaper();
+                showToast('🖼️ Custom Wallpaper Applied!');
+            } catch (err) {
+                var smaller = canvas.toDataURL('image/jpeg', 0.65);
+                try {
+                    localStorage.setItem(CUSTOM_WP_STORAGE_KEY, smaller);
+                    applySavedCustomWallpaper();
+                    showToast('🖼️ Custom Wallpaper Applied!');
+                } catch (err2) {
+                    showToast('⚠️ Image too large for browser storage');
+                }
+            }
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+    input.value = '';
 }
 
-function setAnimeBgOpacity(val) {
-    var num = Math.max(12, Math.min(70, parseInt(val) || 36));
-    settings.animeOpacity = num;
-    document.body.style.setProperty('--anime-bg-opacity', (num / 100).toFixed(2));
-    var lbl = document.getElementById('animeOpacityVal');
+function clearCustomWallpaper() {
+    try { localStorage.removeItem(CUSTOM_WP_STORAGE_KEY); } catch (e) {}
+    applySavedCustomWallpaper();
+    showToast('🧹 Custom wallpaper removed');
+}
+
+function setCustomWpOpacity(val, silent) {
+    var num = Math.max(10, Math.min(75, parseInt(val) || 32));
+    settings.customWpOpacity = num;
+    document.body.style.setProperty('--custom-wp-opacity', (num / 100).toFixed(2));
+    var lbl = document.getElementById('customWpOpacityVal');
     if (lbl) lbl.textContent = num + '%';
-    var slider = document.getElementById('animeOpacitySlider');
+    var slider = document.getElementById('customWpOpacitySlider');
     if (slider) slider.value = num;
-    saveSettings();
+    if (!silent) saveSettings();
 }
 
-function setAnimeWallpaperMode(mode) {
-    var t = settings.appTheme;
-    if (!isAnimeTheme(t)) return;
-    if (!settings.animeWallpapers || typeof settings.animeWallpapers !== 'object') settings.animeWallpapers = {};
-    settings.animeWallpapers[t] = mode || 'auto';
-    renderAnimeWallpaperStudioButtons(t);
-    animeLastAppliedUrl = '';
-    applyAnimeWallpaperForPage(currentActivePageId);
-    saveSettings();
-}
-
-function toggleAnimeVfx() {
-    settings.animeVfx = (settings.animeVfx === false) ? true : false;
-    document.body.classList.toggle('anime-vfx-off', !settings.animeVfx);
-    var btn = document.getElementById('animeVfxToggleBtn');
-    if (btn) btn.textContent = settings.animeVfx ? '✨ VFX ON' : '✨ VFX OFF';
-    saveSettings();
-    showToast(settings.animeVfx ? '✨ Anime VFX Enabled' : '✨ Anime VFX Paused');
+function setCustomWpBlur(val, silent) {
+    var num = Math.max(0, Math.min(12, parseInt(val) || 0));
+    settings.customWpBlur = num;
+    document.body.style.setProperty('--custom-wp-blur', num + 'px');
+    var lbl = document.getElementById('customWpBlurVal');
+    if (lbl) lbl.textContent = num + 'px';
+    var slider = document.getElementById('customWpBlurSlider');
+    if (slider) slider.value = num;
+    if (!silent) saveSettings();
 }
 
 function setAppTheme(themeName) {
     if (!APP_THEMES.includes(themeName)) themeName = 'oled';
     settings.appTheme = themeName;
-    var isAnime = isAnimeTheme(themeName);
-    document.body.className = 'theme-' + themeName + (settings.animeVfx === false ? ' anime-vfx-off' : '');
-    if (isAnime) document.body.setAttribute('data-anime-theme', 'true');
-    else document.body.removeAttribute('data-anime-theme');
-
+    document.body.className = 'theme-' + themeName;
     APP_THEMES.forEach(function(t) {
         var btn = document.getElementById('themeBtn_' + t);
         if (btn) btn.classList.toggle('active', t === themeName);
     });
-
-    var studioCtrl = document.getElementById('animeWallpaperControls');
-    if (studioCtrl) studioCtrl.style.display = isAnime ? 'block' : 'none';
-
-    if (isAnime) {
-        setAnimeBgOpacity(settings.animeOpacity || 36);
-        var vfxBtn = document.getElementById('animeVfxToggleBtn');
-        if (vfxBtn) vfxBtn.textContent = (settings.animeVfx === false) ? '✨ VFX OFF' : '✨ VFX ON';
-        renderAnimeWallpaperStudioButtons(themeName);
-        animeLastAppliedUrl = '';
-        applyAnimeWallpaperForPage(currentActivePageId);
-    }
+    applySavedCustomWallpaper();
     saveSettings();
+    if (currentActivePageId === 'profiles') renderProfiles();
+    if (currentActivePageId === 'leader') renderLeader(currentTab);
+    if (currentActivePageId === 'home') { populateSetupSelectors(); renderMatchHistory(); }
+    if (currentActivePageId === 'match' && matchActive) updateMatchUI();
 }
 
 function cycleAppTheme() {
@@ -1127,6 +1171,7 @@ function toggleSetting(key) {
     if (el) el.classList.toggle('on', settings[key]);
     saveSettings();
     if (key === 'voice' && settings.voice) speakCommentary('Voice commentary enabled');
+    if (key === 'sfx' && settings.sfx) playSFX('four');
     showToast((settings[key] ? '✅ Enabled ' : '❌ Disabled ') + key.toUpperCase());
 }
 
@@ -1218,22 +1263,40 @@ function refreshPublicHubFeed() {
             });
             publicFinishedMatches.reverse();
         }
-        if (!publicFinishedMatches.length) {
-            histBox.innerHTML = '<div style="font-size:10px;color:var(--muted);text-align:center;padding:8px">No finished public matches yet.</div>';
-        } else {
-            histBox.innerHTML = publicFinishedMatches.map(function(m, idx) {
-                return '<div style="padding:8px 10px;background:var(--pill-bg);border:1px solid var(--border);border-radius:14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">' +
-                    '<div style="min-width:0;flex:1"><div style="font-size:11px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.teamA + ' vs ' + m.teamB + '</div>' +
-                    '<div style="font-size:9px;color:var(--gold);font-weight:800">🏆 ' + m.winner + ' • ' + m.inn1Score + (m.inn2Score ? ' | ' + m.inn2Score : '') + '</div></div>' +
-                    '<div style="display:flex;gap:4px;flex-shrink:0">' +
-                    '<button class="btn light" style="padding:5px 8px;font-size:8px" onclick="openPublicHistoryScorecard(' + idx + ')">📋 CARD</button>' +
-                    '<button class="btn red" style="padding:5px 8px;font-size:8px" onclick="deletePublicHistoryMatch(' + idx + ')" title="Remove from Live Hub History">🗑️</button>' +
-                    '</div></div>';
-            }).join('');
-        }
+        renderPublicHubHistoryList();
     });
 }
 
+
+
+var publicHubHistoryLimit = 4;
+function togglePublicHubHistoryExpand(more) {
+    publicHubHistoryLimit = more ? (publicHubHistoryLimit + 8) : 4;
+    renderPublicHubHistoryList();
+}
+function renderPublicHubHistoryList() {
+    var histBox = document.getElementById('publicHubHistoryContent');
+    if (!histBox) return;
+    if (!publicFinishedMatches.length) {
+        histBox.innerHTML = '<div style="font-size:10px;color:var(--muted);text-align:center;padding:8px">No finished public matches yet.</div>';
+        return;
+    }
+    var visible = publicFinishedMatches.slice(0, publicHubHistoryLimit);
+    var rem = publicFinishedMatches.length - visible.length;
+    var rows = visible.map(function(m, idx) {
+        return '<div style="padding:8px 10px;background:var(--pill-bg);border:1px solid var(--border);border-radius:14px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+            '<div style="min-width:0;flex:1"><div style="font-size:11px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.teamA + ' vs ' + m.teamB + '</div>' +
+            '<div style="font-size:9px;color:var(--gold);font-weight:800">🏆 ' + m.winner + ' • ' + m.inn1Score + (m.inn2Score ? ' | ' + m.inn2Score : '') + '</div></div>' +
+            '<div style="display:flex;gap:4px;flex-shrink:0">' +
+            '<button class="btn light" style="padding:5px 8px;font-size:8px" onclick="openPublicHistoryScorecard(' + idx + ')">📋 CARD</button>' +
+            '<button class="btn red" style="padding:5px 8px;font-size:8px" onclick="deletePublicHistoryMatch(' + idx + ')" title="Remove from Live Hub History">🗑️</button>' +
+            '</div></div>';
+    }).join('');
+    var btn = '';
+    if (rem > 0) btn = '<button type="button" class="list-expand-arrow-btn" onclick="togglePublicHubHistoryExpand(true)"><span>SHOW MORE (+' + rem + ')</span><span class="list-expand-arrow-ico">⌄</span></button>';
+    else if (publicFinishedMatches.length > 4 && publicHubHistoryLimit > 4) btn = '<button type="button" class="list-expand-arrow-btn" onclick="togglePublicHubHistoryExpand(false)"><span>SHOW LESS</span><span class="list-expand-arrow-ico">⌃</span></button>';
+    histBox.innerHTML = rows + btn;
+}
 
 function deletePublicHistoryMatch(idx) {
     var m = publicFinishedMatches[idx];
@@ -1487,9 +1550,26 @@ function getAvatarHTML(p, size, fontSize) {
     size = size || 38; fontSize = fontSize || 13;
     var rawCol = (p && p.theme) ? p.theme : '#f5c542';
     var safeCol = getReadableThemeColor(rawCol);
-    if (p && p.avatar) return '<div class="avatar" style="width:' + size + 'px;height:' + size + 'px;border-color:' + safeCol + ';overflow:hidden"><img src="' + p.avatar + '" style="width:100%;height:100%;object-fit:cover"></div>';
+    if (p && p.avatar) return '<div class="avatar avatar-ring-pro" style="width:' + size + 'px;height:' + size + 'px;border-color:' + safeCol + ';--ring-col:' + safeCol + ';overflow:hidden"><img src="' + p.avatar + '" style="width:100%;height:100%;object-fit:cover"></div>';
     var initials = p && p.name ? p.name.substring(0, 2).toUpperCase() : '?';
-    return '<div class="avatar" style="width:' + size + 'px;height:' + size + 'px;font-size:' + fontSize + 'px;border-color:' + safeCol + ';color:' + safeCol + '">' + initials + '</div>';
+    return '<div class="avatar avatar-ring-pro" style="width:' + size + 'px;height:' + size + 'px;font-size:' + fontSize + 'px;border-color:' + safeCol + ';--ring-col:' + safeCol + ';color:' + safeCol + '">' + initials + '</div>';
+}
+
+function buildPlayerMiniPillsHTML(p) {
+    var c = (p && p.career) ? p.career : {};
+    var m = c.matches || 0;
+    var winPct = m > 0 ? Math.round(((c.wins || 0) / m) * 100) : 0;
+    var streak = c.streak || 0;
+    var lastForm = (c.form && c.form.length) ? c.form[c.form.length - 1] : '';
+    var pills = '<span class="mini-stat-pill win">WIN ' + winPct + '%</span>';
+    if (streak > 0) pills += '<span class="mini-stat-pill streak">🔥 ' + streak + 'W</span>';
+    if (lastForm) pills += '<span class="mini-stat-pill form">LAST ' + lastForm + '</span>';
+    return '<div class="mini-pill-row">' + pills + '</div>';
+}
+
+function findRegisteredCareerPlayer(matchPlayer) {
+    if (!matchPlayer) return null;
+    return players.find(function(pl) { return matchPlayerIdentity(matchPlayer, pl); }) || null;
 }
 
 function filterRegisteredPlayers(query) {
@@ -1507,26 +1587,32 @@ function renderProfiles(searchQuery) {
     }
     var inpEl = document.getElementById('rosterSearchInput');
     var q = (searchQuery !== undefined ? searchQuery : (inpEl ? inpEl.value : '')).toLowerCase().trim();
-    var filtered = players.map(function(p, idx) { return { player: p, origIdx: idx }; }).filter(function(item) {
+    var filtered = players.map(function(p, idx) {
+        return { player: p, origIdx: idx, radar: computePlayerRadarMetrics(p) };
+    }).filter(function(item) {
         return !q || item.player.name.toLowerCase().includes(q);
     });
+
     if (!filtered.length) {
         list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:14px;font-size:10px">No matching players found.</div>';
         return;
     }
     list.innerHTML = filtered.map(function(item) {
-        var p = item.player, idx = item.origIdx;
+        var p = item.player, idx = item.origIdx, radar = item.radar;
         var c = p.career || {}, sr = c.balls ? ((c.runs / c.balls) * 100).toFixed(1) : '0.0', avg = c.matches ? (c.runs / c.matches).toFixed(1) : '0.0';
         var safeCol = getReadableThemeColor(p.theme || '#f5c542');
-        var radar = computePlayerRadarMetrics(p);
-        return '<div class="player-row" style="display:flex;justify-content:space-between;align-items:center;padding:9px;background:var(--pill-bg);border-radius:14px;margin-bottom:6px;border-left:3.5px solid ' + safeCol + '">' +
-            '<div style="display:flex;gap:9px;align-items:center;cursor:pointer;flex:1" onclick="openPlayerDetail(' + idx + ')">' +
-            getAvatarHTML(p, 42, 14) +
-            '<div><div style="font-weight:900;font-size:12px;color:' + safeCol + '">' + p.name + ' <span class="badge gold" style="font-size:8px;padding:1px 6px;margin-left:3px">OVR ' + radar.ovr + '</span></div>' +
-            '<div style="font-size:9px;color:var(--muted)">M:' + (c.matches || 0) + ' • R:' + (c.runs || 0) + ' • AVG:' + avg + ' • SR:' + sr + ' • W:' + (c.wickets || 0) + '</div></div></div>' +
-            '<div style="display:flex;gap:4px">' +
+        var ovrPct = Math.max(12, Math.min(100, radar.ovr));
+        return '<div class="player-row" style="padding:10px;background:var(--pill-bg);border-radius:16px;margin-bottom:7px;border-left:3.5px solid ' + safeCol + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center">' +
+            '<div style="display:flex;gap:10px;align-items:center;cursor:pointer;flex:1;min-width:0" onclick="openPlayerDetail(' + idx + ')">' +
+            getAvatarHTML(p, 44, 14) +
+            '<div style="min-width:0;flex:1"><div style="font-weight:900;font-size:12px;color:' + safeCol + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + ' <span class="badge gold" style="font-size:8px;padding:1px 6px;margin-left:3px">OVR ' + radar.ovr + '</span></div>' +
+            '<div style="font-size:9px;color:var(--muted);margin-top:1px">M:' + (c.matches || 0) + ' • R:' + (c.runs || 0) + ' • AVG:' + avg + ' • SR:' + sr + ' • W:' + (c.wickets || 0) + '</div>' +
+            buildPlayerMiniPillsHTML(p) +
+            '<div class="leader-bar-track" style="height:3.5px;margin-top:5px"><div class="leader-bar-fill" style="width:' + ovrPct + '%"></div></div></div></div>' +
+            '<div style="display:flex;gap:4px;margin-left:6px;flex-shrink:0">' +
             '<button class="btn light" style="padding:5px 8px;font-size:9px" onclick="openEditPlayer(' + idx + ')">✏️</button>' +
-            '<button class="btn red" style="padding:5px 8px;font-size:9px" onclick="deletePlayer(' + idx + ')">🗑️</button></div></div>';
+            '<button class="btn red" style="padding:5px 8px;font-size:9px" onclick="deletePlayer(' + idx + ')">🗑️</button></div></div></div>';
     }).join('');
 }
 
@@ -1690,7 +1776,7 @@ function render1v1CardLists() {
         var c = p.career || {}, isSel = (i === selected1v1StrikerIdx);
         return '<div class="adv-pick-card p1v1-pick-item p1v1A-pick-item ' + (isSel ? 'selected' : '') + '" data-name="' + p.name.toLowerCase() + '" onclick="select1v1PlayerCard(\'striker\',' + i + ')">' +
             '<div style="display:flex;align-items:center;gap:7px;min-width:0">' + getAvatarHTML(p, 30, 10) +
-            '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
+            '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
             '<div style="font-size:8px;color:var(--gold);font-weight:800">🏏' + (c.runs || 0) + 'R</div></div></div><div class="adv-pick-check">✓</div></div>';
     }).join('');
 
@@ -1698,7 +1784,7 @@ function render1v1CardLists() {
         var c = p.career || {}, isSel = (i === selected1v1BowlerIdx);
         return '<div class="adv-pick-card p1v1-pick-item p1v1B-pick-item ' + (isSel ? 'selected-teamA' : '') + '" data-name="' + p.name.toLowerCase() + '" onclick="select1v1PlayerCard(\'bowler\',' + i + ')">' +
             '<div style="display:flex;align-items:center;gap:7px;min-width:0">' + getAvatarHTML(p, 30, 10) +
-            '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
+            '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
             '<div style="font-size:8px;color:var(--cyan);font-weight:800">🎯' + (c.wickets || 0) + 'W</div></div></div><div class="adv-pick-check">✓</div></div>';
     }).join('');
 
@@ -1727,7 +1813,7 @@ function buildInteractivePlayerCardHTML(p, i, groupType) {
     return '<div class="adv-pick-card ' + filterClass + '" id="pickCard_' + groupType + '_' + i + '" data-name="' + p.name.toLowerCase() + '" onclick="toggleInteractivePickCard(\'' + groupType + '\',' + i + ',\'' + activeClass + '\')">' +
         '<input type="checkbox" class="' + inputClass + '" id="cb_' + groupType + '_' + i + '" value="' + i + '" style="display:none;pointer-events:none">' +
         '<div style="display:flex;align-items:center;gap:7px;min-width:0">' + getAvatarHTML(p, 30, 10) +
-        '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
+        '<div style="min-width:0"><div style="font-size:10px;font-weight:900;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + '</div>' +
         '<div style="font-size:8px;color:var(--muted);font-weight:800">🏏' + (c.runs || 0) + ' • 🎯' + (c.wickets || 0) + '</div></div></div><div class="adv-pick-check">✓</div></div>';
 }
 
@@ -2161,7 +2247,18 @@ function confirmWicket(howOut) {
     if (unbatted.length > 0) {
         autoSaveBallByBallState();
         document.getElementById('nextBatterList').innerHTML = unbatted.map(function(idx) {
-            return '<button class="btn light uniform-btn" style="justify-content:space-between" onclick="selectNextBatter(' + idx + ')"><span>🏏 ' + battingTeam[idx].name + '</span><span style="font-size:9px;color:var(--gold)">SEND IN</span></button>';
+            var bt = battingTeam[idx];
+            var reg = findRegisteredCareerPlayer(bt);
+            var c = (reg && reg.career) ? reg.career : {};
+            var avg = c.matches ? (c.runs / c.matches).toFixed(1) : '0.0';
+            var sr = c.balls ? ((c.runs / c.balls) * 100).toFixed(0) : '0';
+            var lastForm = (c.form && c.form.length) ? (' • Last: ' + c.form[c.form.length - 1]) : '';
+            var subSnap = 'Career: ' + (c.runs || 0) + 'R • AVG ' + avg + ' • SR ' + sr + lastForm;
+            return '<button class="btn light modal-pick-snap-btn" onclick="selectNextBatter(' + idx + ')">' +
+                '<div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">' + getAvatarHTML(bt, 34, 11) +
+                '<div style="min-width:0"><div style="font-size:11.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏏 ' + bt.name + '</div>' +
+                '<div class="modal-pick-snap-sub">' + subSnap + '</div></div></div>' +
+                '<span class="badge gold" style="font-size:8px;flex-shrink:0">SEND IN</span></button>';
         }).join('');
         document.getElementById('nextBatterModal').classList.add('open');
     } else if (nonStriker !== -1 && !battingTeam[nonStriker].out) {
@@ -2219,7 +2316,18 @@ function closeOverSummary() { document.getElementById('overSummaryModal').classL
 function openChangeBowler() {
     document.getElementById('nextBowlerList').innerHTML = bowlingTeam.map(function(b, i) {
         if (matchMode === 'ffa' && i === cur) return '';
-        return '<button class="btn light uniform-btn" style="justify-content:space-between" onclick="selectBowler(' + i + ')"><span>🎯 ' + b.name + '</span><span style="font-size:9px">' + b.wicketsTaken + '-' + b.runsConceded + '</span></button>';
+        var reg = findRegisteredCareerPlayer(b);
+        var c = (reg && reg.career) ? reg.career : {};
+        var matchOv = formatOvers(b.ballsBowled || 0);
+        var matchEcon = b.ballsBowled ? ((b.runsConceded / b.ballsBowled) * 6).toFixed(2) : '0.00';
+        var carEcon = c.ballsBowled ? ((c.runsConceded / c.ballsBowled) * 6).toFixed(2) : '0.00';
+        var isCur = (i === curBowler);
+        var subSnap = 'Match: ' + matchOv + ' ov • ECON ' + matchEcon + ' | Career: ' + (c.wickets || 0) + 'W • ECON ' + carEcon;
+        return '<button class="btn light modal-pick-snap-btn" style="' + (isCur ? 'border-color:var(--cyan)' : '') + '" onclick="selectBowler(' + i + ')">' +
+            '<div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">' + getAvatarHTML(b, 34, 11) +
+            '<div style="min-width:0"><div style="font-size:11.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🎯 ' + b.name + (isCur ? ' <span style="font-size:8px;color:var(--cyan)">(ACTIVE)</span>' : '') + '</div>' +
+            '<div class="modal-pick-snap-sub">' + subSnap + '</div></div></div>' +
+            '<span class="badge dark" style="font-size:9px;color:var(--gold);flex-shrink:0">' + b.wicketsTaken + '-' + b.runsConceded + '</span></button>';
     }).join('');
     document.getElementById('changeBowlerModal').classList.add('open');
 }
@@ -2344,6 +2452,7 @@ function finishFullMatch() {
         return;
     }
     matchActive = false;
+    if (voiceScoringActive) stopVoiceScoringCleanly();
     clearActiveMatchAutoSave();
     var winner = 'Match Tied', marginText = 'Scores Level';
     if (inn2Runs >= targetToWin) {
@@ -2474,7 +2583,7 @@ function openPostMatchSummaryModal(idx) {
         '<div class="summary-stagger-5">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
         '<button class="btn light uniform-btn" onclick="closePostMatchSummaryModal();openScorecardModal(' + idx + ')">📋 SCORECARD</button>' +
-        '<button class="btn gold uniform-btn" onclick="closePostMatchSummaryModal();openCertificateModal(' + idx + ')">📸 9:16 STORY</button></div>' +
+        '<button class="btn gold uniform-btn" onclick="closePostMatchSummaryModal();openCertificateModal(' + idx + ')">📸 1:1 POSTER</button></div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">' +
         '<button class="btn gold uniform-btn" style="background:linear-gradient(135deg,#00e676,#0a84ff);color:#fff" onclick="triggerQuickRematch(' + idx + ')">🔄 REMATCH</button>' +
         '<button class="btn light uniform-btn" onclick="copyMatchSummaryText(' + idx + ')">📋 COPY RESULT</button></div>' +
@@ -2497,6 +2606,7 @@ function finishFFAMatch() {
     }
 
     matchActive = false;
+    if (voiceScoringActive) stopVoiceScoringCleanly();
     clearActiveMatchAutoSave();
     var winner = sorted[0] ? sorted[0].name + (isSuperOver ? ' Won FFA Super Over' : ' Won (Solo FFA)') : 'Completed';
     var ffaRecId = 'm_' + Date.now();
@@ -2712,7 +2822,11 @@ function updateMatchUI() {
         document.getElementById('batterName').textContent = b1.name + ' *';
         document.getElementById('batterName').style.color = b1Col;
         var b1Sr = b1.balls > 0 ? ((b1.runs / b1.balls) * 100).toFixed(1) : '0.0';
-        document.getElementById('batterStats').textContent = b1.runs + '(' + b1.balls + ') • SR:' + b1Sr + ' • 4s:' + b1.fours + ' 6s:' + b1.sixes;
+        document.getElementById('batterStats').textContent = b1.runs + ' (' + b1.balls + ' balls)';
+        var srPill = document.getElementById('strikerSrPill');
+        if (srPill) srPill.textContent = 'SR ' + b1Sr;
+        var bndPill = document.getElementById('strikerBoundaryPill');
+        if (bndPill) bndPill.textContent = '4s:' + b1.fours + ' • 6s:' + b1.sixes;
         var av1 = document.getElementById('photoAvatar');
         av1.style.borderColor = b1Col;
         av1.innerHTML = b1.avatar ? '<img src="' + b1.avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">' : b1.name.substring(0, 2).toUpperCase();
@@ -2724,7 +2838,9 @@ function updateMatchUI() {
         nsRow.style.display = 'flex'; lastManBadge.style.display = 'none';
         document.getElementById('nsName').textContent = b2.name;
         var b2Sr = b2.balls > 0 ? ((b2.runs / b2.balls) * 100).toFixed(0) : '0';
-        document.getElementById('nsStats').textContent = b2.runs + '(' + b2.balls + ') • SR:' + b2Sr;
+        document.getElementById('nsStats').textContent = b2.runs + ' (' + b2.balls + ' balls)';
+        var nsSrPill = document.getElementById('nsSrPill');
+        if (nsSrPill) nsSrPill.textContent = 'SR ' + b2Sr;
         document.getElementById('photoAvatarNS').innerHTML = b2.avatar ? '<img src="' + b2.avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">' : b2.name.substring(0, 2).toUpperCase();
     } else {
         nsRow.style.display = 'none'; lastManBadge.style.display = 'inline-block';
@@ -2737,16 +2853,26 @@ function updateMatchUI() {
         document.getElementById('bowlerName').textContent = bw.name;
         document.getElementById('bowlerName').style.color = bwCol;
         var bwEcon = bw.ballsBowled > 0 ? ((bw.runsConceded / bw.ballsBowled) * 6).toFixed(2) : '0.00';
-        document.getElementById('bowlerStats').textContent = bw.wicketsTaken + '-' + bw.runsConceded + ' (' + formatOvers(bw.ballsBowled) + ' ov) • ECON:' + bwEcon;
+        var bwOvStr = formatOvers(bw.ballsBowled);
+        document.getElementById('bowlerStats').textContent = bw.wicketsTaken + '-' + bw.runsConceded + ' (' + bwOvStr + ' ov)';
+        var econPill = document.getElementById('bowlerEconPill');
+        if (econPill) econPill.textContent = 'ECON ' + bwEcon;
+        var ovPill = document.getElementById('bowlerOversPill');
+        if (ovPill) ovPill.textContent = bwOvStr + ' OV';
         var avBw = document.getElementById('bowlerAvatar');
         avBw.style.borderColor = bwCol;
         avBw.innerHTML = bw.avatar ? '<img src="' + bw.avatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">' : bw.name.substring(0, 2).toUpperCase();
     }
 
     document.getElementById('currentOverDots').innerHTML = currOver.map(function(d, idx) {
-        var bg = d === 'W' ? '#ff2d55' : (d === '4' || d === '6' ? 'var(--gold)' : 'var(--pill-bg)');
-        var popCls = (idx === currOver.length - 1) ? ' ball-dot-pop' : '';
-        return '<span class="' + popCls + '" style="min-width:26px;height:26px;border-radius:50%;background:' + bg + ';color:' + (d === '4' || d === '6' ? '#111' : '#fff') + ';display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900">' + d + '</span>';
+        var dotCls = 'over-ball-dot ';
+        if (d === 'W') dotCls += 'dot-wkt';
+        else if (d === '6') dotCls += 'dot-six';
+        else if (d === '4') dotCls += 'dot-four';
+        else if (d === 'WD' || d === 'NB') dotCls += 'dot-extra';
+        else dotCls += 'dot-run';
+        if (idx === currOver.length - 1) dotCls += ' ball-dot-pop';
+        return '<span class="' + dotCls + '">' + d + '</span>';
     }).join('');
     renderBallTimelineFeed();
 }
@@ -2757,6 +2883,27 @@ function openLiveGraphsModal() {
     if (currOver.length > 0) { curOversArr.push(overRuns); curWktsArr.push(overWktsCount); }
     var inn1Overs = (isSecondInnings && innings1 && innings1.overByOver) ? innings1.overByOver : curOversArr;
     var inn2Overs = isSecondInnings ? curOversArr : [];
+
+    // Populate Run Rate & Worm Insights Strip
+    var insightsBox = document.getElementById('liveGraphInsightsGrid');
+    if (insightsBox) {
+        var totalRuns = getTotalRuns(), legalBalls = getLegalBallsCount();
+        var crr = legalBalls > 0 ? ((totalRuns / legalBalls) * 6).toFixed(2) : '0.00';
+        var projOrReq = isSecondInnings
+            ? ('Need ' + Math.max(0, targetToWin - totalRuns) + ' off ' + Math.max(0, (maxOvers * 6) - legalBalls) + 'b')
+            : ('Proj: ' + (maxOvers !== 999 ? Math.round((legalBalls > 0 ? (totalRuns / legalBalls) * 6 : 6) * maxOvers) : totalRuns));
+        var bestOvRuns = curOversArr.length ? Math.max.apply(null, curOversArr) : 0;
+        var bestOvIdx = curOversArr.length ? (curOversArr.indexOf(bestOvRuns) + 1) : 1;
+        var bndRuns = 0;
+        allBalls.forEach(function(b) { if (b.runs === 4 || b.runs === 6) bndRuns += b.runs; });
+        var bndPct = totalRuns > 0 ? Math.round((bndRuns / totalRuns) * 100) : 0;
+
+        insightsBox.innerHTML =
+            '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">⚡ RUN RATE</div><div style="font-size:12px;font-weight:900;color:var(--gold);margin-top:2px">' + crr + ' CRR</div><div style="font-size:7.5px;color:var(--muted)">' + projOrReq + '</div></div>' +
+            '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">🔥 PEAK OVER</div><div style="font-size:12px;font-weight:900;color:var(--cyan);margin-top:2px">Over ' + bestOvIdx + ' (' + bestOvRuns + 'R)</div><div style="font-size:7.5px;color:var(--muted)">Stand: ' + partnershipRuns + '(' + partnershipBalls + ')</div></div>' +
+            '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">💥 BOUNDARY %</div><div style="font-size:12px;font-weight:900;color:var(--emerald);margin-top:2px">' + bndPct + '%</div><div style="font-size:7.5px;color:var(--muted)">' + bndRuns + ' of ' + totalRuns + ' runs</div></div>' +
+            '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">🎯 WICKETS</div><div style="font-size:12px;font-weight:900;color:var(--red);margin-top:2px">' + wicketsDown + ' Lost</div><div style="font-size:7.5px;color:var(--muted)">Extras: ' + (widesCount + noBallsCount) + '</div></div>';
+    }
 
     var wormCanvas = document.getElementById('liveWormCanvas');
     if (wormCanvas) {
@@ -2835,6 +2982,7 @@ function saveLiveState() {
 }
 
 function pauseAndExitToHome() {
+    if (voiceScoringActive) stopVoiceScoringCleanly();
     saveLiveState();
     clearActiveMatchAutoSave();
     if (liveBroadcastPrivacy !== 'offline') pushLiveRoomUpdate(true);
@@ -2875,6 +3023,14 @@ function renderPausedMatches() {
     }).join('');
 }
 
+var matchHistoryVisibleLimit = 4;
+
+function toggleMatchHistoryExpand(expandMore) {
+    if (expandMore) matchHistoryVisibleLimit += 8;
+    else matchHistoryVisibleLimit = 4;
+    renderMatchHistory();
+}
+
 function renderMatchHistory() {
     var list = document.getElementById('matchHistoryList'), empty = document.getElementById('noMatches');
     if (!list) return;
@@ -2901,7 +3057,12 @@ function renderMatchHistory() {
         return;
     }
     if (empty) empty.style.display = 'none';
-    list.innerHTML = filtered.map(function(item) {
+
+    var showAll = Boolean(q);
+    var visibleItems = showAll ? filtered : filtered.slice(0, matchHistoryVisibleLimit);
+    var remaining = filtered.length - visibleItems.length;
+
+    var cardsHtml = visibleItems.map(function(item) {
         var m = item.m, idx = item.idx;
         var mvp = m.mvp || computeMatchMVP(m);
         return '<div style="margin-top:8px;padding:10px;background:var(--pill-bg);border-radius:14px;border:1px solid var(--border)">' +
@@ -2910,10 +3071,19 @@ function renderMatchHistory() {
             '<div style="font-size:9px;color:var(--muted);margin-top:2px">' + m.inn1Score + (m.inn2Score ? ' • ' + m.inn2Score : '') + '</div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:5px;margin-top:6px">' +
             '<button class="btn light" style="padding:5px 6px;font-size:8px" onclick="openScorecardModal(' + idx + ')">📋 CARD</button>' +
-            '<button class="btn gold" style="padding:5px 6px;font-size:8px" onclick="openCertificateModal(' + idx + ')">📸 STORY</button>' +
+            '<button class="btn gold" style="padding:5px 6px;font-size:8px" onclick="openCertificateModal(' + idx + ')">📸 POSTER</button>' +
             '<button class="btn dark" style="padding:5px 6px;font-size:8px;border-color:var(--emerald);color:var(--emerald)" onclick="triggerQuickRematch(' + idx + ')">🔄 REMATCH</button>' +
             '<button class="btn red" style="padding:5px 7px;font-size:8px" onclick="deleteSingleMatchFromHistory(' + idx + ')">🗑️</button></div></div>';
     }).join('');
+
+    var expandBtnHtml = '';
+    if (!showAll && remaining > 0) {
+        expandBtnHtml = '<button type="button" class="list-expand-arrow-btn" onclick="toggleMatchHistoryExpand(true)"><span>SHOW MORE MATCHES (+' + remaining + ')</span><span class="list-expand-arrow-ico">⌄</span></button>';
+    } else if (!showAll && filtered.length > 4 && matchHistoryVisibleLimit > 4) {
+        expandBtnHtml = '<button type="button" class="list-expand-arrow-btn" onclick="toggleMatchHistoryExpand(false)"><span>SHOW LESS</span><span class="list-expand-arrow-ico">⌃</span></button>';
+    }
+
+    list.innerHTML = cardsHtml + expandBtnHtml;
 }
 
 function clearHistory() {
@@ -3106,7 +3276,9 @@ function renderLeader(statKey) {
         }
     }
 
-    var filtered = sortedAll.map(function(p, idx) { return { p: p, rank: idx + 1 }; }).filter(function(item) {
+    var filtered = sortedAll.map(function(p, idx) {
+        return { p: p, rank: idx + 1, radar: computePlayerRadarMetrics(p) };
+    }).filter(function(item) {
         return !q || item.p.name.toLowerCase().includes(q);
     });
 
@@ -3136,6 +3308,7 @@ function renderLeader(statKey) {
             '<div style="min-width:0">' +
             '<div style="font-size:11.5px;font-weight:900;color:' + safeCol + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + p.name + cap + ' <span class="badge dark" style="font-size:7px;padding:1px 5px;margin-left:3px">OVR ' + rad.ovr + '</span></div>' +
             '<div style="font-size:8.5px;color:var(--muted);margin-top:1px">M:' + (c.matches || 0) + ' • AVG:' + avg + ' • SR:' + sr + ' • W:' + (c.wickets || 0) + '</div>' +
+            buildPlayerMiniPillsHTML(p) +
             '</div></div>' +
             '<div style="text-align:right;flex-shrink:0">' +
             '<div style=\"font-family:\'Space Grotesk\',sans-serif;font-size:16px;font-weight:900;color:var(--gold);line-height:1\">' + val + '</div>' +
@@ -3202,10 +3375,29 @@ function renderCompareModalContent() {
     }, 30);
 }
 
-function renderTrophiesTab(tab) {
+var badgesVisibleLimit = 8;
+var matchMvpVisibleLimit = 6;
+
+function toggleBadgesExpand(more) {
+    if (currentTrophyTab === 'badges') {
+        badgesVisibleLimit = more ? (badgesVisibleLimit + 16) : 8;
+    } else if (currentTrophyTab === 'match') {
+        matchMvpVisibleLimit = more ? (matchMvpVisibleLimit + 10) : 6;
+    }
+    renderTrophiesTab(currentTrophyTab, true);
+}
+
+function renderTrophiesTab(tab, keepLimit) {
+    var prevTab = currentTrophyTab;
     currentTrophyTab = tab || 'badges';
+    if (!keepLimit && prevTab !== currentTrophyTab) {
+        badgesVisibleLimit = 8;
+        matchMvpVisibleLimit = 6;
+    }
     ['Badges', 'Match', 'HOF'].forEach(function(k) { var btn = document.getElementById('btnTabTrophy' + k); if (btn) btn.classList.toggle('active', k.toLowerCase() === currentTrophyTab); });
-    var grid = document.getElementById('trophyListGrid'), empty = document.getElementById('noTrophies'), filterWrap = document.getElementById('badgesPlayerFilterWrap'), sel = document.getElementById('badgeShowcasePlayerSelect'), dash = document.getElementById('trophyStatsDashboard');
+    var grid = document.getElementById('trophyListGrid'), empty = document.getElementById('noTrophies'), filterWrap = document.getElementById('badgesPlayerFilterWrap'), sel = document.getElementById('badgeShowcasePlayerSelect'), dash = document.getElementById('trophyStatsDashboard'), expWrap = document.getElementById('trophyExpandWrap');
+    if (expWrap) expWrap.innerHTML = '';
+
     if (currentTrophyTab === 'badges') {
         if (filterWrap) filterWrap.style.display = players.length ? 'block' : 'none';
         if (players.length && sel && sel.options.length !== players.length) sel.innerHTML = players.map(function(p, i) { return '<option value="' + i + '">' + p.name + '</option>'; }).join('');
@@ -3214,19 +3406,43 @@ function renderTrophiesTab(tab) {
         var unlocked = activePl && activePl.career ? activePl.career.badges : [];
         if (dash) dash.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:10px;font-weight:900;color:var(--gold)">' + (activePl ? activePl.name.toUpperCase() : 'PLAYER') + ' BADGES</div><div style="font-size:9px;color:var(--muted)">Unlocked ' + unlocked.length + ' / ' + MASTER_BADGES.length + '</div></div><div style="font-size:18px;font-weight:900;color:#00e676">' + unlocked.length + '/' + MASTER_BADGES.length + '</div></div>';
         if (empty) empty.style.display = 'none';
-        if (grid) grid.innerHTML = MASTER_BADGES.map(function(b) {
+
+        // Sort unlocked badges first so user sees achievements immediately
+        var orderedBadges = MASTER_BADGES.slice().sort(function(a, b) {
+            var ua = unlocked.includes(a.id) ? 1 : 0;
+            var ub = unlocked.includes(b.id) ? 1 : 0;
+            return ub - ua;
+        });
+        var visibleBadges = orderedBadges.slice(0, badgesVisibleLimit);
+        var remBadges = orderedBadges.length - visibleBadges.length;
+
+        if (grid) grid.innerHTML = visibleBadges.map(function(b) {
             var isU = unlocked.includes(b.id);
-            return '<div class="glass" style="padding:10px;text-align:center;margin-bottom:0;opacity:' + (isU ? '1' : '0.4') + ';border:1px solid ' + (isU ? 'var(--gold)' : 'var(--border)') + '"><div style="font-size:24px">' + b.icon + '</div><div style="font-size:10px;font-weight:900;margin-top:3px">' + b.title + '</div><div style="font-size:8px;color:var(--muted);margin-top:2px">' + b.desc + '</div><div style="margin-top:5px;font-size:8px;font-weight:900;color:' + (isU ? '#00e676' : '#aaa') + '">' + (isU ? '✅ UNLOCKED' : '🔒 LOCKED') + '</div></div>';
+            return '<div class="glass" style="padding:10px;text-align:center;margin-bottom:0;opacity:' + (isU ? '1' : '0.45') + ';border:1px solid ' + (isU ? 'var(--gold)' : 'var(--border)') + '"><div style="font-size:24px">' + b.icon + '</div><div style="font-size:10px;font-weight:900;margin-top:3px">' + b.title + '</div><div style="font-size:8px;color:var(--muted);margin-top:2px">' + b.desc + '</div><div style="margin-top:5px;font-size:8px;font-weight:900;color:' + (isU ? '#00e676' : 'var(--muted)') + '">' + (isU ? '✅ UNLOCKED' : '🔒 LOCKED') + '</div></div>';
         }).join('');
+
+        if (expWrap) {
+            if (remBadges > 0) {
+                expWrap.innerHTML = '<button type="button" class="list-expand-arrow-btn" onclick="toggleBadgesExpand(true)"><span>SHOW MORE BADGES (+' + remBadges + ')</span><span class="list-expand-arrow-ico">⌄</span></button>';
+            } else if (orderedBadges.length > 8 && badgesVisibleLimit > 8) {
+                expWrap.innerHTML = '<button type="button" class="list-expand-arrow-btn" onclick="toggleBadgesExpand(false)"><span>SHOW LESS BADGES</span><span class="list-expand-arrow-ico">⌃</span></button>';
+            }
+        }
     } else if (currentTrophyTab === 'match') {
         if (filterWrap) filterWrap.style.display = 'none';
         if (!matchHistory.length) { if (grid) grid.innerHTML = ''; if (empty) empty.style.display = 'block'; }
         else {
             if (empty) empty.style.display = 'none';
-            if (grid) grid.innerHTML = matchHistory.slice(0, 16).map(function(m) {
+            var visMvp = matchHistory.slice(0, matchMvpVisibleLimit);
+            var remMvp = matchHistory.length - visMvp.length;
+            if (grid) grid.innerHTML = visMvp.map(function(m) {
                 var mvp = m.mvp || computeMatchMVP(m);
-                return '<div class="glass" style="padding:10px;text-align:center;margin-bottom:0;border:1px solid var(--gold)"><div style="font-size:22px">🏅</div><div style="font-size:11px;font-weight:900;color:var(--gold);margin-top:3px">' + mvp.name + '</div><div style="font-size:8px;color:#fff;margin-top:2px">' + m.teamA + ' vs ' + m.teamB + '</div></div>';
+                return '<div class="glass" style="padding:10px;text-align:center;margin-bottom:0;border:1px solid var(--gold)"><div style="font-size:22px">🏅</div><div style="font-size:11px;font-weight:900;color:var(--gold);margin-top:3px">' + mvp.name + '</div><div style="font-size:8px;color:var(--muted);margin-top:2px">' + m.teamA + ' vs ' + m.teamB + '</div></div>';
             }).join('');
+            if (expWrap) {
+                if (remMvp > 0) expWrap.innerHTML = '<button type="button" class="list-expand-arrow-btn" onclick="toggleBadgesExpand(true)"><span>SHOW MORE MVPs (+' + remMvp + ')</span><span class="list-expand-arrow-ico">⌄</span></button>';
+                else if (matchHistory.length > 6 && matchMvpVisibleLimit > 6) expWrap.innerHTML = '<button type="button" class="list-expand-arrow-btn" onclick="toggleBadgesExpand(false)"><span>SHOW LESS</span><span class="list-expand-arrow-ico">⌃</span></button>';
+            }
         }
     } else {
         if (filterWrap) filterWrap.style.display = 'none';
@@ -3329,7 +3545,7 @@ function renderLeagueTeamSquadPicker() {
         return '<div class="adv-pick-card" id="pickCard_LGT_' + i + '" onclick="toggleLeagueTeamSquadCard(' + i + ')" style="' + (usedInTeam ? 'opacity:0.55;border-style:dashed' : '') + '">' +
             '<input type="checkbox" class="lg-team-sq-cb" id="cb_LGT_' + i + '" value="' + i + '" style="display:none;pointer-events:none">' +
             '<div style="display:flex;align-items:center;gap:7px">' + getAvatarHTML(p, 26, 9) +
-            '<div style="font-size:10px;font-weight:900;color:#fff">' + p.name + '</div></div>' + tagHtml + '</div>';
+            '<div style="font-size:10px;font-weight:900;color:var(--text)">' + p.name + '</div></div>' + tagHtml + '</div>';
     }).join('') + '</div>';
     renderDraftLeagueTeamsList();
 }
@@ -3606,7 +3822,7 @@ function renderLeagues() {
                 return '<div class="adv-pick-card" id="pickCard_LG_' + i + '" onclick="toggleLeaguePickCard(' + i + ')">' +
                     '<input type="checkbox" class="league-cb" id="cb_LG_' + i + '" value="' + i + '" style="display:none;pointer-events:none">' +
                     '<div style="display:flex;align-items:center;gap:8px">' + getAvatarHTML(p, 30, 10) +
-                    '<div><div style="font-size:11px;font-weight:900;color:#fff">' + p.name + '</div><div style="font-size:8px;color:var(--muted)">Runs: ' + (c.runs || 0) + ' • Wkts: ' + (c.wickets || 0) + '</div></div></div><div class="adv-pick-check">✓</div></div>';
+                    '<div><div style="font-size:11px;font-weight:900;color:var(--text)">' + p.name + '</div><div style="font-size:8px;color:var(--muted)">Runs: ' + (c.runs || 0) + ' • Wkts: ' + (c.wickets || 0) + '</div></div></div><div class="adv-pick-check">✓</div></div>';
             }).join('') + '</div>';
         }
     }
@@ -3710,131 +3926,250 @@ function deleteLeagueByIdx(idx) {
     });
 }
 
-/* ================== 9:16 SOCIAL MEDIA STORY POSTER GENERATOR (1080x1920 HD) ================== */
+/* ================== 1:1 HD ESPORTS / BROADCAST MATCH POSTER (1080x1080) ================== */
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+function fitPosterText(ctx, text, maxW, baseSize, fontWeight, fontFamily) {
+    var sz = baseSize;
+    while (sz > 18) {
+        ctx.font = fontWeight + ' ' + sz + 'px ' + fontFamily;
+        if (ctx.measureText(text).width <= maxW) break;
+        sz -= 2;
+    }
+    return sz;
+}
+
 function openCertificateModal(idx) {
     var m = matchHistory[idx]; if (!m) return;
     var mvp = m.mvp || computeMatchMVP(m);
     var c = document.getElementById('certificateCanvas');
     if (!c) return;
-    c.width = 1080; c.height = 1920;
+    c.width = 1080; c.height = 1080;
     var ctx = c.getContext('2d');
 
-    var bgGrad = ctx.createLinearGradient(0, 0, 1080, 1920);
-    bgGrad.addColorStop(0, '#050711');
-    bgGrad.addColorStop(0.45, '#0d152c');
-    bgGrad.addColorStop(1, '#04060c');
+    // 1. Deep Stadium Midnight Gradient Base
+    var bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+    bgGrad.addColorStop(0, '#04060f');
+    bgGrad.addColorStop(0.5, '#0b132b');
+    bgGrad.addColorStop(1, '#050712');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1080, 1920);
+    ctx.fillRect(0, 0, 1080, 1080);
 
-    var glow1 = ctx.createRadialGradient(540, 260, 20, 540, 260, 520);
-    glow1.addColorStop(0, 'rgba(245, 197, 66, 0.25)');
-    glow1.addColorStop(1, 'rgba(245, 197, 66, 0)');
-    ctx.fillStyle = glow1; ctx.fillRect(0, 0, 1080, 900);
+    // 2. Twin Stadium Floodlight Glows
+    var gGold = ctx.createRadialGradient(220, 180, 20, 220, 180, 520);
+    gGold.addColorStop(0, 'rgba(245, 197, 66, 0.28)');
+    gGold.addColorStop(1, 'rgba(245, 197, 66, 0)');
+    ctx.fillStyle = gGold; ctx.fillRect(0, 0, 1080, 1080);
 
-    var glow2 = ctx.createRadialGradient(540, 1450, 20, 540, 1450, 550);
-    glow2.addColorStop(0, 'rgba(10, 132, 255, 0.22)');
-    glow2.addColorStop(1, 'rgba(10, 132, 255, 0)');
-    ctx.fillStyle = glow2; ctx.fillRect(0, 800, 1080, 1120);
+    var gCyan = ctx.createRadialGradient(880, 860, 20, 880, 860, 520);
+    gCyan.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+    gCyan.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = gCyan; ctx.fillRect(0, 0, 1080, 1080);
+
+    // 3. Subtle Broadcast Diagonal Light Beams
+    ctx.save();
+    ctx.globalAlpha = 0.055;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(0, 240); ctx.lineTo(360, 0); ctx.lineTo(520, 0); ctx.lineTo(0, 410); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(1080, 620); ctx.lineTo(640, 1080); ctx.lineTo(800, 1080); ctx.lineTo(1080, 790); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // 4. Outer Pro Frame & Corner Accent Brackets
+    drawRoundedRectPath(ctx, 28, 28, 1024, 1024, 34);
+    ctx.strokeStyle = 'rgba(245, 197, 66, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
     ctx.strokeStyle = '#f5c542';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(44, 44, 992, 1832);
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(64, 64, 952, 1792);
+    ctx.lineWidth = 6;
+    // Top-left & Bottom-right L-brackets
+    ctx.beginPath(); ctx.moveTo(46, 108); ctx.lineTo(46, 46); ctx.lineTo(108, 46); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(972, 46); ctx.lineTo(1034, 46); ctx.lineTo(1034, 108); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(46, 972); ctx.lineTo(46, 1034); ctx.lineTo(108, 1034); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(972, 1034); ctx.lineTo(1034, 1034); ctx.lineTo(1034, 972); ctx.stroke();
 
+    // 5. Header Pill & Title
+    drawRoundedRectPath(ctx, 315, 62, 450, 44, 22);
     ctx.fillStyle = 'rgba(245, 197, 66, 0.16)';
-    ctx.fillRect(310, 120, 460, 58);
-    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2;
-    ctx.strokeRect(310, 120, 460, 58);
-    ctx.fillStyle = '#f5c542';
-    ctx.font = '900 26px Outfit, sans-serif';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 197, 66, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
     ctx.textAlign = 'center';
-    ctx.fillText('⚡ CRIC CLASH • OFFICIAL STORY', 540, 158);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 68px "Space Grotesk", sans-serif';
-    ctx.fillText('MATCH SUMMARY', 540, 270);
-    ctx.fillStyle = '#949ab1';
-    ctx.font = '700 28px Outfit, sans-serif';
-    ctx.fillText((m.date || '') + '  •  ' + (m.mode ? m.mode.toUpperCase() : 'CLASH'), 540, 325);
-
-    ctx.fillStyle = 'rgba(0, 230, 118, 0.14)';
-    ctx.fillRect(100, 380, 880, 185);
-    ctx.strokeStyle = '#00e676'; ctx.lineWidth = 4;
-    ctx.strokeRect(100, 380, 880, 185);
-    ctx.fillStyle = '#00e676';
-    ctx.font = '900 54px "Space Grotesk", sans-serif';
-    ctx.fillText('🏆 ' + (m.winner || 'COMPLETED').toUpperCase(), 540, 468);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '800 32px Outfit, sans-serif';
-    ctx.fillText(m.margin || 'Official Clash Result', 540, 528);
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.fillRect(100, 620, 880, 210);
-    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 3;
-    ctx.strokeRect(100, 620, 880, 210);
     ctx.fillStyle = '#f5c542';
-    ctx.font = '900 36px Outfit, sans-serif';
-    ctx.fillText('🏏 ' + (m.teamA || 'TEAM 1').toUpperCase(), 540, 690);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 64px "Space Grotesk", sans-serif';
-    ctx.fillText(m.inn1Score || '0/0', 540, 780);
+    ctx.font = '900 20px Outfit, sans-serif';
+    ctx.fillText('⚡ CRIC CLASH  •  OFFICIAL MATCH CARD', 540, 91);
 
-    if (m.inn2Score) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-        ctx.fillRect(100, 870, 880, 210);
-        ctx.strokeStyle = '#0a84ff'; ctx.lineWidth = 3;
-        ctx.strokeRect(100, 870, 880, 210);
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = '900 36px Outfit, sans-serif';
-        ctx.fillText('🏏 ' + (m.teamB || 'TEAM 2').toUpperCase(), 540, 940);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 20px Outfit, sans-serif';
+    ctx.fillText((m.date || '') + '   •   ' + (m.mode ? m.mode.toUpperCase() : 'CLASH') + ' EDITION', 540, 142);
+
+    // 6. Hero Winner Banner
+    drawRoundedRectPath(ctx, 68, 166, 944, 152, 26);
+    var winGrad = ctx.createLinearGradient(68, 166, 1012, 318);
+    winGrad.addColorStop(0, 'rgba(0, 230, 118, 0.20)');
+    winGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.12)');
+    winGrad.addColorStop(1, 'rgba(245, 197, 66, 0.18)');
+    ctx.fillStyle = winGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#00e676';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    var winTxt = '🏆 ' + (m.winner || 'MATCH COMPLETED').toUpperCase();
+    fitPosterText(ctx, winTxt, 890, 48, '900', '"Space Grotesk", sans-serif');
+    ctx.fillStyle = '#00e676';
+    ctx.fillText(winTxt, 540, 236);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '800 25px Outfit, sans-serif';
+    ctx.fillText(m.margin || 'Championship Clash Result', 540, 286);
+
+    // 7. Side-by-Side VS Scoreboard Cards
+    var hasTwoInnings = Boolean(m.inn2Score);
+    var teamAWon = m.winner && m.winner.includes(m.teamA);
+    var teamBWon = m.winner && m.winner.includes(m.teamB);
+
+    if (hasTwoInnings) {
+        // Left Card (Team A)
+        drawRoundedRectPath(ctx, 68, 344, 446, 200, 24);
+        ctx.fillStyle = teamAWon ? 'rgba(245, 197, 66, 0.14)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.fill();
+        ctx.strokeStyle = teamAWon ? '#f5c542' : 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = teamAWon ? 3.5 : 2;
+        ctx.stroke();
+
+        var nameA = (teamAWon ? '👑 ' : '') + (m.teamA || 'TEAM A').toUpperCase();
+        fitPosterText(ctx, nameA, 400, 28, '900', 'Outfit, sans-serif');
+        ctx.fillStyle = '#f5c542';
+        ctx.fillText(nameA, 291, 405);
+
+        fitPosterText(ctx, m.inn1Score || '0/0', 410, 50, '900', '"Space Grotesk", sans-serif');
         ctx.fillStyle = '#ffffff';
-        ctx.font = '900 64px "Space Grotesk", sans-serif';
-        ctx.fillText(m.inn2Score, 540, 1030);
+        ctx.fillText(m.inn1Score || '0/0', 291, 492);
+
+        // Right Card (Team B)
+        drawRoundedRectPath(ctx, 566, 344, 446, 200, 24);
+        ctx.fillStyle = teamBWon ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.fill();
+        ctx.strokeStyle = teamBWon ? '#38bdf8' : 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = teamBWon ? 3.5 : 2;
+        ctx.stroke();
+
+        var nameB = (teamBWon ? '👑 ' : '') + (m.teamB || 'TEAM B').toUpperCase();
+        fitPosterText(ctx, nameB, 400, 28, '900', 'Outfit, sans-serif');
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(nameB, 789, 405);
+
+        fitPosterText(ctx, m.inn2Score, 410, 50, '900', '"Space Grotesk", sans-serif');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(m.inn2Score, 789, 492);
+
+        // Center VS Circle Badge
+        ctx.beginPath(); ctx.arc(540, 444, 34, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 24px "Space Grotesk", sans-serif';
+        ctx.fillText('VS', 540, 453);
+    } else {
+        drawRoundedRectPath(ctx, 68, 344, 944, 200, 24);
+        ctx.fillStyle = 'rgba(245, 197, 66, 0.12)';
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 32px Outfit, sans-serif';
+        ctx.fillText((m.teamA || 'SOLO FFA').toUpperCase() + '  •  ' + (m.teamB || ''), 540, 408);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 58px "Space Grotesk", sans-serif';
+        ctx.fillText(m.inn1Score || 'COMPLETED', 540, 492);
     }
 
-    ctx.fillStyle = 'rgba(245, 197, 66, 0.11)';
-    ctx.fillRect(100, 1140, 880, 320);
-    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 4;
-    ctx.strokeRect(100, 1140, 880, 320);
+    // 8. MVP Spotlight Panel
+    drawRoundedRectPath(ctx, 68, 570, 944, 210, 26);
+    var mvpGrad = ctx.createLinearGradient(68, 570, 1012, 780);
+    mvpGrad.addColorStop(0, 'rgba(245, 197, 66, 0.18)');
+    mvpGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.14)');
+    mvpGrad.addColorStop(1, 'rgba(56, 189, 248, 0.16)');
+    ctx.fillStyle = mvpGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#f5c542';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
 
     ctx.fillStyle = '#f5c542';
-    ctx.font = '900 32px Outfit, sans-serif';
-    ctx.fillText('🏅 PLAYER OF THE MATCH (MVP)', 540, 1210);
+    ctx.font = '900 22px Outfit, sans-serif';
+    ctx.fillText('🏅  PLAYER OF THE MATCH (MVP)', 540, 616);
+
+    var mvpNameTxt = (mvp.name || 'MVP').toUpperCase();
+    fitPosterText(ctx, mvpNameTxt, 860, 56, '900', '"Space Grotesk", sans-serif');
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 66px "Space Grotesk", sans-serif';
-    ctx.fillText((mvp.name || 'MVP').toUpperCase(), 540, 1300);
+    ctx.fillText(mvpNameTxt, 540, 688);
+
     ctx.fillStyle = '#00e676';
-    ctx.font = '800 36px Outfit, sans-serif';
-    ctx.fillText('🏏 ' + (mvp.runs || 0) + ' RUNS   •   🎯 ' + (mvp.wkts || 0) + ' WICKETS   •   ⚡ ' + (mvp.pts || 0) + ' PTS', 540, 1385);
+    ctx.font = '800 28px Outfit, sans-serif';
+    ctx.fillText('🏏 ' + (mvp.runs || 0) + ' (' + (mvp.balls || 0) + ')   •   🎯 ' + (mvp.wkts || 0) + ' WICKETS   •   ⚡ ' + (mvp.pts || 0) + ' IMPACT PTS', 540, 744);
 
-    var topBats = [], topBowls = [];
-    if (m.inn1Data) { topBats = topBats.concat(m.inn1Data.batting || []); topBowls = topBowls.concat(m.inn1Data.bowling || []); }
-    if (m.inn2Data) { topBats = topBats.concat(m.inn2Data.batting || []); topBowls = topBowls.concat(m.inn2Data.bowling || []); }
-    topBats.sort(function(a, b) { return (b.runs || 0) - (a.runs || 0); });
-    topBowls.sort(function(a, b) { return (b.wicketsTaken || 0) - (a.wicketsTaken || 0); });
+    // 9. Bottom 3-Column Match Highlights Strip
+    var allBats = [], allBowls = [], total4s = 0, total6s = 0;
+    if (m.mode === 'ffa' && m.ffaData) {
+        allBats = m.ffaData.slice(); allBowls = m.ffaData.slice();
+    } else {
+        if (m.inn1Data) { allBats = allBats.concat(m.inn1Data.batting || []); allBowls = allBowls.concat(m.inn1Data.bowling || []); }
+        if (m.inn2Data) { allBats = allBats.concat(m.inn2Data.batting || []); allBowls = allBowls.concat(m.inn2Data.bowling || []); }
+    }
+    allBats.forEach(function(b) { total4s += (b.fours || 0); total6s += (b.sixes || 0); });
+    allBats.sort(function(a, b) { return (b.runs || 0) - (a.runs || 0); });
+    allBowls.sort(function(a, b) {
+        if ((b.wicketsTaken || 0) !== (a.wicketsTaken || 0)) return (b.wicketsTaken || 0) - (a.wicketsTaken || 0);
+        return (a.runsConceded || 0) - (b.runsConceded || 0);
+    });
 
-    ctx.fillStyle = 'rgba(255,255,255,0.04)';
-    ctx.fillRect(100, 1500, 880, 210);
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
-    ctx.strokeRect(100, 1500, 880, 210);
+    var topBatStr = allBats[0] ? (allBats[0].name + ' ' + allBats[0].runs + '(' + allBats[0].balls + ')') : '-';
+    var topBowlStr = allBowls[0] ? (allBowls[0].name + ' ' + allBowls[0].wicketsTaken + '-' + allBowls[0].runsConceded) : '-';
+    var bndStr = total4s + ' FOURS  •  ' + total6s + ' SIXES';
 
-    ctx.fillStyle = '#949ab1';
-    ctx.font = '800 26px Outfit, sans-serif';
-    ctx.fillText('🔥 TOP PERFORMANCES', 540, 1555);
+    var tiles = [
+        { x: 68,  lbl: '🏏 TOP BATTER',  val: topBatStr,  col: '#f5c542' },
+        { x: 390, lbl: '🎯 TOP BOWLER',  val: topBowlStr, col: '#38bdf8' },
+        { x: 712, lbl: '💥 BOUNDARIES',  val: bndStr,     col: '#00e676' }
+    ];
+    tiles.forEach(function(t) {
+        drawRoundedRectPath(ctx, t.x, 804, 300, 146, 20);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-    var tb1 = topBats[0] ? (topBats[0].name + ': ' + topBats[0].runs + '(' + topBats[0].balls + ')') : '-';
-    var tbw1 = topBowls[0] ? (topBowls[0].name + ': ' + topBowls[0].wicketsTaken + '-' + topBowls[0].runsConceded) : '-';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 32px Outfit, sans-serif';
-    ctx.fillText('Best Batter: ' + tb1, 540, 1615);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('Best Bowler: ' + tbw1, 540, 1670);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '900 18px Outfit, sans-serif';
+        ctx.fillText(t.lbl, t.x + 150, 846);
 
+        fitPosterText(ctx, t.val, 268, 25, '900', 'Outfit, sans-serif');
+        ctx.fillStyle = t.col;
+        ctx.fillText(t.val, t.x + 150, 902);
+    });
+
+    // 10. Footer Brand Line
     ctx.fillStyle = '#f5c542';
-    ctx.font = '900 28px "Space Grotesk", sans-serif';
-    ctx.fillText('CRIC CLASH • OFFICIAL MATCH SUMMARY', 540, 1810);
+    ctx.font = '900 22px "Space Grotesk", sans-serif';
+    ctx.fillText('CRIC CLASH  •  PRO CRICKET SCORER', 540, 1004);
 
     document.getElementById('certificateModal').classList.add('open');
 }
@@ -3842,18 +4177,18 @@ function openCertificateModal(idx) {
 function closeCertificate() { document.getElementById('certificateModal').classList.remove('open'); }
 function downloadCertificate() {
     var c = document.getElementById('certificateCanvas'), a = document.createElement('a');
-    a.download = 'cric-clash-story-' + Date.now() + '.png';
+    a.download = 'cric-clash-poster-1x1-' + Date.now() + '.png';
     a.href = c.toDataURL('image/png');
     a.click();
-    showToast('📥 9:16 HD Story Poster Saved!');
+    showToast('📥 1:1 HD Match Poster Saved!');
 }
 function shareCertificateWhatsApp() {
     var c = document.getElementById('certificateCanvas');
     if (navigator.canShare && c.toBlob) {
         c.toBlob(function(blob) {
-            var file = new File([blob], 'cric-clash-story.png', { type: 'image/png' });
+            var file = new File([blob], 'cric-clash-poster-1x1.png', { type: 'image/png' });
             if (navigator.canShare({ files: [file] })) {
-                navigator.share({ title: 'CRIC CLASH Match Story', text: 'Check out our CRIC CLASH result!', files: [file] }).catch(function() {});
+                navigator.share({ title: 'CRIC CLASH Match Poster', text: 'Check out our CRIC CLASH match result!', files: [file] }).catch(function() {});
                 return;
             }
             downloadCertificate();
@@ -3864,18 +4199,69 @@ function shareCertificateWhatsApp() {
 }
 
 /* ================== FULL LIVE SPECTATOR TV, QR, AUTH & CLOUD RESTORE ================== */
-function openSpectatorHub() { document.getElementById('spectatorModal').classList.add('open'); loadActiveBroadcastRooms(); }
+function isOnlineLiveMatchRunning() {
+    return Boolean(matchActive && liveBroadcastPrivacy !== 'offline' && hostRoomCode);
+}
+
+function syncSpectatorHostPanelUI() {
+    var disp = document.getElementById('hostRoomCodeDisplay');
+    var notice = document.getElementById('spectatorNoMatchNotice');
+    var qrBox = document.getElementById('spectatorQRBox');
+    var qrImg = document.getElementById('spectatorQRImg');
+    var urlBox = document.getElementById('spectatorDirectUrlBox');
+    var actionsWrap = document.getElementById('spectatorHostActionsWrap');
+
+    if (isOnlineLiveMatchRunning()) {
+        var shareUrl = window.location.origin + window.location.pathname + '?room=' + hostRoomCode;
+        if (disp) disp.textContent = '#' + hostRoomCode;
+        if (notice) notice.style.display = 'none';
+        if (urlBox) { urlBox.style.display = 'block'; urlBox.textContent = shareUrl; }
+        if (qrBox && qrImg) {
+            qrBox.style.display = 'inline-block';
+            qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(shareUrl);
+        }
+        if (actionsWrap) actionsWrap.style.display = 'grid';
+    } else {
+        if (disp) disp.textContent = matchActive ? 'OFFLINE MATCH' : 'NO LIVE MATCH';
+        if (notice) {
+            notice.style.display = 'block';
+            notice.innerHTML = matchActive
+                ? 'This match is in <b>Offline Mode</b>. Start a <b>Public</b> or <b>Private</b> Live Match to generate a QR code &amp; shareable link.'
+                : 'Start a <b>Public</b> or <b>Private</b> Live Match first to generate a Live Room QR code &amp; shareable link.';
+        }
+        if (qrBox) qrBox.style.display = 'none';
+        if (urlBox) urlBox.style.display = 'none';
+        if (actionsWrap) actionsWrap.style.display = 'none';
+    }
+}
+
+function openSpectatorHub() {
+    syncSpectatorHostPanelUI();
+    document.getElementById('spectatorModal').classList.add('open');
+    loadActiveBroadcastRooms();
+}
 function closeSpectatorHub() { document.getElementById('spectatorModal').classList.remove('open'); }
 
+function copySpectatorRoomUrl() {
+    if (!isOnlineLiveMatchRunning()) return showToast('⚠️ Start a Public or Private Live Match first!');
+    var shareUrl = window.location.origin + window.location.pathname + '?room=' + hostRoomCode;
+    navigator.clipboard.writeText('🏏 Watch CRIC CLASH Live!\nRoom Code: #' + hostRoomCode + '\nLink: ' + shareUrl)
+        .then(function() { showToast('📋 Live Room Link Copied!'); });
+}
+
 function startHostingRoom(silent) {
+    if (!matchActive && !silent) {
+        syncSpectatorHostPanelUI();
+        return showToast('⚠️ Start a Public or Private Live Match first!');
+    }
+    if (liveBroadcastPrivacy === 'offline') {
+        syncSpectatorHostPanelUI();
+        if (!silent) showToast('📴 Offline match cannot host a live room');
+        return;
+    }
     if (!hostRoomCode) hostRoomCode = String(Math.floor(1000 + Math.random() * 9000));
     localStorage.setItem('cric_host_room', hostRoomCode);
-    var disp = document.getElementById('hostRoomCodeDisplay');
-    if (disp) disp.textContent = '#' + hostRoomCode;
-    var shareUrl = window.location.origin + window.location.pathname + '?room=' + hostRoomCode;
-    var urlBox = document.getElementById('spectatorDirectUrlBox'), qrBox = document.getElementById('spectatorQRBox'), qrImg = document.getElementById('spectatorQRImg');
-    if (urlBox) { urlBox.style.display = 'block'; urlBox.textContent = shareUrl; }
-    if (qrBox && qrImg) { qrBox.style.display = 'inline-block'; qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(shareUrl); }
+    syncSpectatorHostPanelUI();
     pushLiveRoomUpdate(false);
     if (!silent) showToast('📡 Room #' + hostRoomCode + ' Ready!');
 }
@@ -3988,6 +4374,7 @@ function closeFullSpectatorScreen() {
 function toggleSpecAudio() { specAudioEnabled = !specAudioEnabled; document.getElementById('tvSpecAudioBtn').textContent = specAudioEnabled ? '🔊 AUDIO' : '🔇 MUTE'; }
 
 function shareLiveLink() {
+    if (!matchActive) return showToast('⚠️ Start a Live Match first!');
     if (liveBroadcastPrivacy === 'offline') return showToast('📴 Offline match cannot share live link');
     startHostingRoom(true);
     var url = window.location.origin + window.location.pathname + '?room=' + hostRoomCode;
@@ -3999,7 +4386,7 @@ function shareLiveLink() {
 function closeLiveLink() { document.getElementById('liveLinkModal').classList.remove('open'); }
 function copyLiveLink() { navigator.clipboard.writeText(document.getElementById('liveLinkText').textContent).then(function() { showToast('📋 Copied!'); }); }
 function shareLiveLinkWhatsApp() { window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('liveLinkText').textContent), '_blank'); }
-function shareClickableSpectatorLink() { shareLiveLink(); shareLiveLinkWhatsApp(); }
+function shareClickableSpectatorLink() { if (!isOnlineLiveMatchRunning()) return showToast('⚠️ Start a Public or Private Live Match first!'); shareLiveLink(); shareLiveLinkWhatsApp(); }
 
 function loginWithGoogle() {
     if (!auth || !googleProvider) return showToast('⚠️ Auth unavailable');
@@ -4401,36 +4788,186 @@ function openBallEdit() {
 }
 function closeBallEdit() { document.getElementById('ballEditModal').classList.remove('open'); }
 
+/* ================== ULTRA-ADVANCED AUTOMATIC VOICE SCORING ENGINE ================== */
+var voiceMicStream = null;
+var voiceLastResultIdx = -1;
+var voiceLastActionTime = 0;
+var ttsMuteMicUntil = 0;
+var voiceFallbackLangs = ['si-LK', 'en-IN', 'en-US'];
+var voiceLangFallbackIdx = 0;
+var voiceRestartTimer = null;
+
+function parseVoiceCricketCommand(rawTranscript) {
+    var cmd = (rawTranscript || '').toLowerCase().trim();
+    if (!cmd) return null;
+
+    // Normalize punctuation and extra spaces
+    var clean = cmd.replace(/[.,!?'"\-_/]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return null;
+
+    // PRIORITY 1: Multi-word & Special Commands FIRST (prevents "no ball" -> "no run" or "run out" -> "+1")
+    if (/(නෝ\s*බෝල්|නොබෝල්|නෝබෝල්|නො\s*බෝල්|ෆ්‍රී\s*හිට්|ෆ්‍රීහිට්|\bno\s*ball\b|\bnoball\b|\bno\s*bowl\b|\bnoble\b|\bfree\s*hit\b|\bfreehit\b)/.test(clean)) {
+        return { action: 'nb', label: 'NB + FH' };
+    }
+    if (/(අවුට්|විකට්|විකට්ටුව|දැවී|දැවි|කැච්|බෝල්ඩ්|රන්\s*අවුට්|ස්ටම්ප්|\bout\b|\bwicket\b|\bwikket\b|\bgone\b|\bbowled\b|\bbold\b|\bcaught\b|\bcot\b|\blbw\b|\brun\s*out\b|\bstumped\b|\bhowzat\b|\bhow's that\b|\bawut\b|\bwikat\b|\bwickets\b)/.test(clean)) {
+        return { action: 'out', label: 'OUT' };
+    }
+    if (/(වයිඩ්|වයිට්|වයිඩ්\s*බෝල්|\bwide\b|\bwhite\b|\bwild\b|\bwait\b|\bwayid\b|\bwaid\b|\bwide\s*ball\b)/.test(clean)) {
+        return { action: 'wd', label: 'WD' };
+    }
+    if (/(අන්ඩු|අන්ඩූ|ආපස්සට|වැරදුනා|වැරදියි|කැන්සල්|බැක්|\bundo\b|\bandu\b|\bback\b|\bcancel\b|\bmistake\b|\breverse\b)/.test(clean)) {
+        return { action: 'undo', label: 'UNDO' };
+    }
+
+    // PRIORITY 2: Boundary & Run Scores (Sinhala Unicode + Phonetic Sinhala-English + Singlish + English + Digits)
+    if (/(හය|හයේ|හයක්|හයයි|හයෙ|හයට|සික්ස්|සික්|හය\s*ක්|\bsix\b|\bsixer\b|\bsixth\b|\b6\b|\bhaya\b|\bhaye\b|\bhayak\b|\bhayai\b|\bsiks\b|\bsixs\b|\bseeks\b|\bsex\b|\bsick\b|\bfix\b|\bticks\b|\bchakka\b)/.test(clean)) {
+        return { action: 'six', label: '+6' };
+    }
+    if (/(හතර|හතරේ|හතරක්|හතරයි|හතරෙ|ෆෝ|ෆෝර්|පෝ|පෝර්|බවුන්ඩරි|\bfour\b|\b4\b|\bfor\b|\bfore\b|\bfourth\b|\bboundary\b|\bhathara\b|\bhatara\b|\bhathare\b|\bhatare\b|\bhatharak\b|\bhatharai\b|\bfall\b|\bfar\b|\bfoul\b|\bcore\b|\bchauka\b)/.test(clean)) {
+        return { action: 'four', label: '+4' };
+    }
+    if (/(තුන|තුනේ|තුනක්|තුනයි|තුනෙ|ත්‍රී|ත්‍රි|\bthree\b|\b3\b|\btree\b|\bfree\b|\bthuna\b|\btuna\b|\bthune\b|\bthunak\b|\bthunai\b|\btunai\b|\btriple\b)/.test(clean)) {
+        return { action: 'three', label: '+3' };
+    }
+    if (/(දෙක|දෙකේ|දෙකක්|දෙකයි|දෙකෙ|ටූ|ටු|ඩබල්|\btwo\b|\b2\b|\bto\b|\btoo\b|\bdouble\b|\btu\b|\bdeka\b|\bdeke\b|\bdekak\b|\bdekai\b)/.test(clean)) {
+        return { action: 'two', label: '+2' };
+    }
+    if (/(ඩොට්|බින්දුව|බිංදුව|බින්දු|ලකුණු\s*නෑ|ලකුණක්\s*නෑ|නෑ|\bdot\b|\bdot\s*ball\b|\b0\b|\bzero\b|\bno\s*run\b|\bnothing\b|\bnil\b|\bbinduwa\b|\bbinduva\b|\bbindu\b|\bnot\b|\bgot\b)/.test(clean)) {
+        return { action: 'dot', label: 'DOT' };
+    }
+    if (/(එක|එකේ|එකක්|එකයි|එකෙ|සිංගල්|සින්ගල්|වන්|රන්|\bone\b|\b1\b|\bwon\b|\bsingle\b|\brun\b|\bvan\b|\bfun\b|\beka\b|\beke\b|\bekak\b|\bekai\b)/.test(clean)) {
+        return { action: 'one', label: '+1' };
+    }
+
+    return null;
+}
+
+function executeVoiceCricketCommand(parsed) {
+    if (!parsed) return;
+    if (parsed.action === 'six') score(6);
+    else if (parsed.action === 'four') score(4);
+    else if (parsed.action === 'three') score(3);
+    else if (parsed.action === 'two') score(2);
+    else if (parsed.action === 'one') score(1);
+    else if (parsed.action === 'dot') score(0);
+    else if (parsed.action === 'wd') extraWd();
+    else if (parsed.action === 'nb') extraNoBall();
+    else if (parsed.action === 'out') outPlayer();
+    else if (parsed.action === 'undo') undo();
+}
+
+function stopVoiceScoringCleanly() {
+    voiceScoringActive = false;
+    if (voiceRestartTimer) { clearTimeout(voiceRestartTimer); voiceRestartTimer = null; }
+    if (recognition) {
+        try { recognition.onend = null; recognition.onerror = null; recognition.stop(); } catch (e) {}
+        recognition = null;
+    }
+    if (voiceMicStream) {
+        try { voiceMicStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+        voiceMicStream = null;
+    }
+    var btn = document.getElementById('voiceScoreBtn');
+    if (btn) {
+        btn.textContent = '🎙️ VOICE OFF';
+        btn.classList.remove('voice-listening-active');
+        btn.style.background = 'rgba(255,255,255,0.12)';
+        btn.style.color = '#fff';
+    }
+}
+
 function toggleVoiceScoring() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return showToast('⚠️ Voice mic not supported in this browser');
     var btn = document.getElementById('voiceScoreBtn');
     if (voiceScoringActive) {
-        voiceScoringActive = false; if (recognition) recognition.stop();
-        btn.textContent = '🎙️ VOICE OFF'; return;
+        stopVoiceScoringCleanly();
+        showToast('🎙️ Voice Scoring Stopped');
+        return;
     }
-    recognition = new SR();
-    recognition.continuous = true; recognition.interimResults = false; recognition.lang = 'en-US';
-    recognition.onresult = function(e) {
-        var cmd = e.results[e.results.length - 1][0].transcript.toLowerCase().trim();
-        var heardEl = document.getElementById('voiceHeardText');
-        if (heardEl) heardEl.textContent = '🎙️ "' + cmd + '"';
-        if (/\b(six|6|sex|sick|seeks|fix|ticks|siks)\b/.test(cmd)) score(6);
-        else if (/\b(four|4|for|fall|fore|far|foul|core|full)\b/.test(cmd)) score(4);
-        else if (/\b(three|3|tree|free)\b/.test(cmd)) score(3);
-        else if (/\b(two|2|to|too|double|tu)\b/.test(cmd)) score(2);
-        else if (/\b(one|1|won|single|run|van|fun)\b/.test(cmd)) score(1);
-        else if (/\b(dot|0|zero|no run|nothing|not|got)\b/.test(cmd)) score(0);
-        else if (/\b(wide|white|why|wait|wild)\b/.test(cmd)) extraWd();
-        else if (/\b(no ball|noble|no|free hit)\b/.test(cmd)) extraNoBall();
-        else if (/\b(out|wicket|gone|bowled|caught|howzat)\b/.test(cmd)) outPlayer();
-        else if (/\b(undo|back)\b/.test(cmd)) undo();
-    };
-    recognition.onend = function() { if (voiceScoringActive) { try { recognition.start(); } catch (e) {} } };
-    recognition.start();
+
+    voiceLangFallbackIdx = 0;
+
+    // Engage hardware/browser Auto Gain Control (AGC) + Noise Suppression so even soft whispers are picked up
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        }).then(function(stream) {
+            voiceMicStream = stream;
+        }).catch(function() {});
+    }
+
+    function startRecognizerLoop() {
+        if (!voiceScoringActive || !matchActive) return;
+        recognition = new SR();
+        recognition.continuous = true;
+        recognition.interimResults = true; // Instant low-latency scoring even on soft speech
+        recognition.maxAlternatives = 8;   // Scan top 8 phonetic alternatives across Sinhala & English
+        recognition.lang = voiceFallbackLangs[voiceLangFallbackIdx] || 'si-LK';
+        voiceLastResultIdx = -1;
+
+        recognition.onresult = function(e) {
+            if (!voiceScoringActive || !matchActive) return;
+            // Ignore self-echo while TTS commentary is speaking
+            if (Date.now() < ttsMuteMicUntil) return;
+
+            var rIdx = e.resultIndex;
+            var res = e.results[rIdx];
+            if (!res) return;
+
+            var heardEl = document.getElementById('voiceHeardText');
+            var primaryTxt = (res[0] && res[0].transcript) ? res[0].transcript.trim() : '';
+            if (heardEl && primaryTxt) {
+                heardEl.textContent = '🎙️ "' + primaryTxt + '"';
+            }
+
+            if (rIdx === voiceLastResultIdx) return;
+
+            var matched = null;
+            for (var a = 0; a < res.length; a++) {
+                var altTxt = res[a] ? res[a].transcript : '';
+                matched = parseVoiceCricketCommand(altTxt);
+                if (matched) break;
+            }
+
+            if (matched) {
+                var now = Date.now();
+                if (now - voiceLastActionTime < 620) return;
+                voiceLastActionTime = now;
+                voiceLastResultIdx = rIdx;
+                if (heardEl) heardEl.textContent = '🎙️ "' + primaryTxt + '" → ' + matched.label;
+                executeVoiceCricketCommand(matched);
+            }
+        };
+
+        recognition.onerror = function(err) {
+            var code = err ? err.error : '';
+            if (code === 'not-allowed' || code === 'service-not-allowed') {
+                stopVoiceScoringCleanly();
+                showToast('⚠️ Allow Microphone permission to use Voice Scoring');
+                return;
+            }
+            if (code === 'language-not-supported' && voiceLangFallbackIdx < voiceFallbackLangs.length - 1) {
+                voiceLangFallbackIdx++;
+            }
+        };
+
+        recognition.onend = function() {
+            if (voiceScoringActive && matchActive) {
+                voiceRestartTimer = setTimeout(startRecognizerLoop, 100);
+            } else if (!matchActive) {
+                stopVoiceScoringCleanly();
+            }
+        };
+
+        try { recognition.start(); } catch (e) {}
+    }
+
     voiceScoringActive = true;
-    btn.textContent = '🎙️ VOICE ON';
-    showToast('🎙️ Mic Active: Say Six, Four, Single, Dot, Wide, Out');
+    btn.textContent = '🎙️ LIVE';
+    btn.classList.add('voice-listening-active');
+    startRecognizerLoop();
+    showToast('🎙️ Auto Voice Engine Active! Speak naturally in Sinhala or English');
 }
 
 var deferredPrompt = null;

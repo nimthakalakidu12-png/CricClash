@@ -77,15 +77,152 @@ body.theme-crimson {
   --orb2: rgba(255, 107, 0, 0.26);
   --orb3: rgba(255, 159, 10, 0.20);
 }
-body.theme-matrix {
-  --bg: #010a04;
-  --card: linear-gradient(155deg, rgba(0, 255, 102, 0.11) 0%, rgba(4, 24, 10, 0.78) 55%, rgba(2, 14, 6, 0.9) 100%);
-  --gold: #00ff66;
-  --gold2: #00c853;
-  --cyan: #22d3ee;
-  --orb1: rgba(0, 255, 102, 0.26);
-  --orb2: rgba(34, 211, 238, 0.22);
-  --orb3: rgba(16, 185, 129, 0.20);
+body.theme-pearl {
+  --bg: #eef3fb;
+  --bg-grad: radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.14), transparent 44%),
+             radial-gradient(circle at 88% 18%, rgba(217, 119, 6, 0.13), transparent 46%),
+             radial-gradient(circle at 50% 92%, rgba(14, 165, 233, 0.12), transparent 48%);
+  --card: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 248, 255, 0.86) 55%, rgba(236, 242, 252, 0.90) 100%);
+  --card-solid: #ffffff;
+  --pill-bg: rgba(15, 23, 42, 0.055);
+  --pill-hover: rgba(15, 23, 42, 0.095);
+  --border: rgba(15, 23, 42, 0.12);
+  --border-hi: rgba(37, 99, 235, 0.34);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 14px 32px -12px rgba(15, 23, 42, 0.14), 0 4px 10px rgba(15, 23, 42, 0.06);
+  --text: #0f172a;
+  --muted: #475569;
+  --gold: #2563eb;
+  --gold2: #1d4ed8;
+  --cyan: #0284c7;
+  --cyan2: #0369a1;
+  --emerald: #059669;
+  --red: #e11d48;
+  --orb1: rgba(37, 99, 235, 0.18);
+  --orb2: rgba(245, 158, 11, 0.16);
+  --orb3: rgba(14, 165, 233, 0.15);
+}
+body.theme-pearl .glass {
+  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+body.theme-pearl .holo-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 243, 255, 0.92) 55%, rgba(254, 249, 231, 0.90) 100%) !important;
+  border-color: rgba(37, 99, 235, 0.32) !important;
+}
+body.theme-pearl .hero-brand-title,
+body.theme-pearl h1, body.theme-pearl h2, body.theme-pearl h3,
+body.theme-pearl .podium-name,
+body.theme-pearl .bento-mini-val,
+body.theme-pearl .promo-ad-title {
+  color: #0f172a !important;
+}
+body.theme-pearl .hero-brand-accent {
+  background: linear-gradient(135deg, #2563eb 0%, #0284c7 55%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+body.theme-pearl .btn.gold,
+body.theme-pearl .nav button.active,
+body.theme-pearl .btn.light.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28) !important;
+}
+body.theme-pearl .btn.light {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.13) !important;
+}
+body.theme-pearl .btn.dark {
+  background: #0f172a !important;
+  color: #ffffff !important;
+}
+body.theme-pearl input[type="text"],
+body.theme-pearl input[type="email"],
+body.theme-pearl input[type="number"],
+body.theme-pearl select {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+body.theme-pearl select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+body.theme-pearl .multi-select-list {
+  background: rgba(226, 232, 240, 0.45) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+body.theme-pearl .adv-pick-card {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: #0f172a !important;
+}
+body.theme-pearl .adv-pick-card div {
+  color: #0f172a;
+}
+body.theme-pearl .nav {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(241, 245, 249, 0.96)) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16) !important;
+}
+body.theme-pearl .nav button {
+  color: #475569;
+}
+body.theme-pearl .modal-content {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97), rgba(241, 245, 249, 0.98)) !important;
+  color: #0f172a !important;
+  border-color: rgba(37, 99, 235, 0.32) !important;
+}
+body.theme-pearl .close-x {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+body.theme-pearl .jumbotron {
+  background: linear-gradient(145deg, #0f172a 0%, #1e3a8a 60%, #172554 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(37, 99, 235, 0.5) !important;
+}
+body.theme-pearl .jumbotron .jumbo-score {
+  color: #ffffff !important;
+}
+body.theme-pearl .toast {
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #ffffff !important;
+}
+body.theme-pearl .pro-score-table td,
+body.theme-pearl .pro-score-table th {
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+body.theme-pearl .pro-score-table td div {
+  color: #0f172a !important;
+}
+body.theme-pearl .podium-card {
+  background: rgba(255, 255, 255, 0.90) !important;
+}
+body.theme-pearl .podium-card.rank-1 {
+  background: linear-gradient(155deg, rgba(254, 243, 199, 0.92), rgba(255, 255, 255, 0.95)) !important;
+  border-color: #d97706 !important;
+}
+body.theme-pearl .promo-ad-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(239, 246, 255, 0.94)) !important;
+  border-color: rgba(37, 99, 235, 0.35) !important;
+}
+body.theme-pearl .promo-ad-text {
+  color: #334155 !important;
+}
+body.theme-pearl .theme-card-btn {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+}
+.theme-btn-pearl {
+  background: linear-gradient(135deg, rgba(255,255,255,0.92), rgba(219,234,254,0.9)) !important;
+  color: #0f172a !important;
+  border-color: rgba(37, 99, 235, 0.45) !important;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1114,210 +1251,9 @@ select option { background: #0c0e18; color: #fff; }
 }
 
 /* ==========================================================================
-   5-ANIME ULTRA-ADVANCED THEME & VFX ENGINE
-   (Jujutsu Kaisen • Demon Slayer • Naruto • Attack on Titan • Solo Leveling)
+   CUSTOM GALLERY WALLPAPER ENGINE (ZERO VFX • 60FPS PLAY STORE READY)
    ========================================================================== */
-
-/* Shared Anime Theme Base Variables & Glass Polish */
-body[data-anime-theme="true"] {
-  --anime-bg-opacity: 0.24;
-}
-body[data-anime-theme="true"] .anime-bg-layer {
-  display: block;
-}
-body[data-anime-theme="true"].anime-vfx-off .anime-aura-ring,
-body[data-anime-theme="true"].anime-vfx-off .anime-energy-streaks,
-body[data-anime-theme="true"].anime-vfx-off .anime-particles {
-  display: none !important;
-}
-
-/* 1. JUJUTSU KAISEN (Hollow Purple + Limitless Cyan + Cursed Crimson) */
-body.theme-jjk {
-  --bg: #05020d;
-  --bg-grad: radial-gradient(circle at 15% 10%, rgba(168, 85, 247, 0.24), transparent 45%),
-             radial-gradient(circle at 85% 20%, rgba(0, 229, 255, 0.18), transparent 44%),
-             radial-gradient(circle at 50% 90%, rgba(255, 30, 86, 0.18), transparent 48%);
-  --card: linear-gradient(155deg, rgba(168, 85, 247, 0.14) 0%, rgba(12, 8, 26, 0.72) 52%, rgba(6, 4, 15, 0.84) 100%);
-  --border: rgba(192, 132, 252, 0.26);
-  --border-hi: rgba(0, 229, 255, 0.42);
-  --gold: #c084fc;
-  --gold2: #7c3aed;
-  --cyan: #00e5ff;
-  --emerald: #00f5a0;
-  --red: #ff1e56;
-  --orb1: rgba(168, 85, 247, 0.34);
-  --orb2: rgba(0, 229, 255, 0.24);
-  --orb3: rgba(255, 30, 86, 0.24);
-  --vfx-c1: #c084fc;
-  --vfx-c2: #00e5ff;
-  --vfx-c3: #ff1e56;
-  --aura-glow: rgba(168, 85, 247, 0.34);
-}
-
-/* 2. DEMON SLAYER (Hinokami Kagura Sun Flame + Water Breathing Cyan) */
-body.theme-demonslayer {
-  --bg: #080408;
-  --bg-grad: radial-gradient(circle at 14% 12%, rgba(255, 107, 0, 0.24), transparent 44%),
-             radial-gradient(circle at 86% 22%, rgba(0, 212, 255, 0.20), transparent 45%),
-             radial-gradient(circle at 50% 92%, rgba(255, 45, 85, 0.20), transparent 48%);
-  --card: linear-gradient(155deg, rgba(255, 107, 0, 0.13) 0%, rgba(16, 10, 22, 0.74) 52%, rgba(8, 5, 14, 0.86) 100%);
-  --border: rgba(255, 138, 61, 0.28);
-  --border-hi: rgba(0, 212, 255, 0.42);
-  --gold: #ff7b29;
-  --gold2: #ff2d55;
-  --cyan: #00d4ff;
-  --emerald: #00e6a8;
-  --red: #ff2d55;
-  --orb1: rgba(255, 107, 0, 0.34);
-  --orb2: rgba(0, 212, 255, 0.28);
-  --orb3: rgba(255, 45, 85, 0.24);
-  --vfx-c1: #ff7b29;
-  --vfx-c2: #00d4ff;
-  --vfx-c3: #ff2d55;
-  --aura-glow: rgba(255, 107, 0, 0.34);
-}
-
-/* 3. NARUTO (Six Paths Golden Chakra + Chidori Blue + Sharingan Crimson) */
-body.theme-naruto {
-  --bg: #090603;
-  --bg-grad: radial-gradient(circle at 16% 10%, rgba(255, 165, 0, 0.24), transparent 44%),
-             radial-gradient(circle at 84% 20%, rgba(56, 189, 248, 0.18), transparent 44%),
-             radial-gradient(circle at 50% 90%, rgba(255, 23, 68, 0.20), transparent 48%);
-  --card: linear-gradient(155deg, rgba(255, 174, 0, 0.14) 0%, rgba(20, 14, 10, 0.74) 52%, rgba(10, 7, 5, 0.86) 100%);
-  --border: rgba(255, 184, 48, 0.28);
-  --border-hi: rgba(56, 189, 248, 0.42);
-  --gold: #ffaa00;
-  --gold2: #ff5e00;
-  --cyan: #38bdf8;
-  --emerald: #22c55e;
-  --red: #ff1744;
-  --orb1: rgba(255, 170, 0, 0.34);
-  --orb2: rgba(56, 189, 248, 0.24);
-  --orb3: rgba(255, 23, 68, 0.26);
-  --vfx-c1: #ffbb00;
-  --vfx-c2: #38bdf8;
-  --vfx-c3: #ff1744;
-  --aura-glow: rgba(255, 170, 0, 0.34);
-}
-
-/* 4. ATTACK ON TITAN (Survey Corps Emerald + Titan Lightning Gold + Steam Crimson) */
-body.theme-aot {
-  --bg: #040907;
-  --bg-grad: radial-gradient(circle at 14% 12%, rgba(16, 185, 129, 0.22), transparent 45%),
-             radial-gradient(circle at 86% 18%, rgba(245, 158, 11, 0.20), transparent 44%),
-             radial-gradient(circle at 50% 92%, rgba(239, 68, 68, 0.18), transparent 48%);
-  --card: linear-gradient(155deg, rgba(16, 185, 129, 0.13) 0%, rgba(10, 18, 15, 0.75) 52%, rgba(6, 10, 9, 0.88) 100%);
-  --border: rgba(52, 211, 153, 0.26);
-  --border-hi: rgba(245, 158, 11, 0.42);
-  --gold: #34d399;
-  --gold2: #059669;
-  --cyan: #fbbf24;
-  --emerald: #10b981;
-  --red: #ef4444;
-  --orb1: rgba(16, 185, 129, 0.30);
-  --orb2: rgba(245, 158, 11, 0.26);
-  --orb3: rgba(239, 68, 68, 0.22);
-  --vfx-c1: #34d399;
-  --vfx-c2: #fbbf24;
-  --vfx-c3: #f97316;
-  --aura-glow: rgba(16, 185, 129, 0.32);
-}
-
-/* 5. SOLO LEVELING (Shadow Monarch Violet + Ice Blue Aura + Igris Crimson) */
-body.theme-sololeveling {
-  --bg: #03030c;
-  --bg-grad: radial-gradient(circle at 18% 12%, rgba(139, 92, 246, 0.26), transparent 46%),
-             radial-gradient(circle at 84% 22%, rgba(0, 212, 255, 0.22), transparent 44%),
-             radial-gradient(circle at 50% 92%, rgba(255, 45, 85, 0.18), transparent 48%);
-  --card: linear-gradient(155deg, rgba(124, 58, 237, 0.16) 0%, rgba(10, 10, 28, 0.74) 52%, rgba(5, 5, 15, 0.88) 100%);
-  --border: rgba(139, 92, 246, 0.32);
-  --border-hi: rgba(0, 212, 255, 0.48);
-  --gold: #a855f7;
-  --gold2: #4f46e5;
-  --cyan: #38e8ff;
-  --emerald: #00f5c4;
-  --red: #ff2d55;
-  --orb1: rgba(139, 92, 246, 0.38);
-  --orb2: rgba(0, 212, 255, 0.28);
-  --orb3: rgba(255, 45, 85, 0.22);
-  --vfx-c1: #a855f7;
-  --vfx-c2: #38e8ff;
-  --vfx-c3: #ff2d55;
-  --aura-glow: rgba(139, 92, 246, 0.40);
-}
-
-/* Vibrant Button Contrast for Dark-Accent Anime Themes */
-body.theme-jjk .btn.gold,
-body.theme-jjk .nav button.active,
-body.theme-jjk .btn.light.active,
-body.theme-sololeveling .btn.gold,
-body.theme-sololeveling .nav button.active,
-body.theme-sololeveling .btn.light.active,
-body.theme-demonslayer .btn.gold,
-body.theme-demonslayer .nav button.active,
-body.theme-demonslayer .btn.light.active {
-  background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  box-shadow: 0 8px 24px var(--aura-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-body[data-anime-theme="true"] .holo-card {
-  border-color: var(--border-hi);
-  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.85), 0 0 26px var(--aura-glow), var(--specular);
-}
-
-body[data-anime-theme="true"] .jumbotron {
-  background: radial-gradient(circle at top right, var(--aura-glow), transparent 55%),
-              radial-gradient(circle at bottom left, rgba(0, 229, 255, 0.14), transparent 55%),
-              linear-gradient(155deg, rgba(14, 12, 28, 0.80), rgba(5, 4, 14, 0.90));
-  border-color: var(--border-hi);
-}
-
-body[data-anime-theme="true"] .hero-brand-accent {
-  background: linear-gradient(135deg, #ffffff 0%, var(--gold) 48%, var(--cyan) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Anime Theme Selector Cards in Settings */
-.anime-theme-btn {
-  padding: 11px 8px !important;
-  font-size: 10px !important;
-  letter-spacing: 0.35px;
-  color: #f8fafc !important;
-  position: relative;
-  overflow: hidden;
-}
-.anime-btn-jjk {
-  background: linear-gradient(135deg, rgba(168,85,247,0.24), rgba(0,229,255,0.12)) !important;
-  border-color: rgba(192,132,252,0.45) !important;
-}
-.anime-btn-ds {
-  background: linear-gradient(135deg, rgba(255,107,0,0.24), rgba(0,212,255,0.14)) !important;
-  border-color: rgba(255,123,41,0.45) !important;
-}
-.anime-btn-naruto {
-  background: linear-gradient(135deg, rgba(255,170,0,0.24), rgba(255,23,68,0.14)) !important;
-  border-color: rgba(255,170,0,0.45) !important;
-}
-.anime-btn-aot {
-  background: linear-gradient(135deg, rgba(16,185,129,0.24), rgba(245,158,11,0.14)) !important;
-  border-color: rgba(52,211,153,0.45) !important;
-}
-.anime-btn-sl {
-  background: linear-gradient(135deg, rgba(139,92,246,0.28), rgba(0,212,255,0.18), rgba(255,45,85,0.16)) !important;
-  border-color: rgba(168,85,247,0.55) !important;
-}
-.anime-theme-btn.active {
-  border-color: #ffffff !important;
-  box-shadow: 0 0 22px var(--aura-glow) !important;
-  transform: scale(1.02);
-}
-
-/* ================== FULL-SCREEN ANIME BACKGROUND & VFX LAYER ================== */
-.anime-bg-layer {
+.custom-bg-layer {
   display: none;
   position: fixed;
   inset: 0;
@@ -1326,183 +1262,62 @@ body[data-anime-theme="true"] .hero-brand-accent {
   overflow: hidden;
   transform: translateZ(0);
 }
-
-.anime-bg-slide {
+body[data-custom-wp="true"] .custom-bg-layer {
+  display: block;
+}
+body[data-custom-wp="true"] .ambient-bg {
+  display: none !important;
+}
+.custom-bg-img {
   position: absolute;
-  inset: -4%;
+  inset: 0;
   background-size: cover;
-  background-position: center 20%;
+  background-position: center center;
   background-repeat: no-repeat;
-  opacity: 0;
-  filter: saturate(1.18) contrast(1.06);
-  transition: opacity 1.1s ease-in-out;
-  will-change: opacity, transform;
-  animation: animeKenBurns 24s ease-in-out infinite alternate;
+  opacity: var(--custom-wp-opacity, 0.32);
+  filter: blur(var(--custom-wp-blur, 0px));
+  transform: scale(1.03) translateZ(0);
+  transition: opacity 0.25s ease, filter 0.25s ease;
 }
-.anime-bg-slide.active {
-  opacity: var(--anime-bg-opacity, 0.24);
-}
-@keyframes animeKenBurns {
-  0% { transform: scale(1.0) translate3d(0, 0, 0); }
-  100% { transform: scale(1.08) translate3d(0, -1.6%, 0); }
-}
-
-.anime-bg-vignette {
+.custom-bg-vignette {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(circle at 50% 24%, rgba(6, 4, 16, 0.14) 0%, rgba(4, 3, 10, 0.78) 85%),
-    linear-gradient(180deg, rgba(4, 3, 10, 0.56) 0%, rgba(4, 3, 10, 0.24) 40%, rgba(4, 3, 10, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(4, 5, 12, 0.42) 0%, rgba(4, 5, 12, 0.18) 45%, rgba(4, 5, 12, 0.68) 100%);
+}
+body.theme-pearl .custom-bg-vignette {
+  background: linear-gradient(180deg, rgba(244, 248, 255, 0.55) 0%, rgba(244, 248, 255, 0.30) 45%, rgba(244, 248, 255, 0.72) 100%);
 }
 
-/* Signature Rotating Domain / Chakra / Monarch Aura Ring */
-.anime-aura-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 140vmax;
-  height: 140vmax;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    var(--aura-glow, rgba(168,85,247,0.22)) 48deg,
-    transparent 110deg,
-    rgba(0, 229, 255, 0.14) 190deg,
-    transparent 260deg,
-    var(--aura-glow, rgba(168,85,247,0.22)) 320deg,
-    transparent 360deg
-  );
-  opacity: 0.34;
-  filter: blur(46px);
-  animation: animeAuraSpin 28s linear infinite;
-  will-change: transform;
-}
-@keyframes animeAuraSpin {
-  0% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
-  50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.06); }
-  100% { transform: translate(-50%, -50%) rotate(360deg) scale(1); }
-}
-
-/* Kinetic Energy Slash / Lightning / Breathing Streaks */
-.anime-energy-streaks {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.anime-energy-streaks span {
-  position: absolute;
-  width: 2px;
-  height: 170px;
+/* EXPAND / COLLAPSE ARROW BUTTON FOR LONG LISTS (BADGES & MATCH HISTORY) */
+.list-expand-arrow-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 14px;
   border-radius: 99px;
-  background: linear-gradient(180deg, transparent, var(--vfx-c2, #00e5ff), #ffffff, transparent);
-  box-shadow: 0 0 14px var(--vfx-c2, #00e5ff);
-  opacity: 0;
-  transform: rotate(-32deg);
-  animation: animeStreakFlash 7.5s ease-in-out infinite;
+  border: 1px dashed var(--border-hi);
+  background: var(--pill-bg);
+  color: var(--gold);
+  font-family: 'Outfit', sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
 }
-.anime-energy-streaks span:nth-child(1) { left: 16%; top: -25%; animation-delay: 0s; animation-duration: 6.5s; }
-.anime-energy-streaks span:nth-child(2) { left: 48%; top: -25%; animation-delay: 2.2s; animation-duration: 8s; background: linear-gradient(180deg, transparent, var(--vfx-c1, #c084fc), #fff, transparent); box-shadow: 0 0 14px var(--vfx-c1, #c084fc); }
-.anime-energy-streaks span:nth-child(3) { left: 76%; top: -25%; animation-delay: 4.1s; animation-duration: 7s; }
-.anime-energy-streaks span:nth-child(4) { left: 32%; top: -25%; animation-delay: 5.5s; animation-duration: 9s; background: linear-gradient(180deg, transparent, var(--vfx-c3, #ff1e56), #fff, transparent); box-shadow: 0 0 14px var(--vfx-c3, #ff1e56); }
-
-/* Demon Slayer & AOT use sharper diagonal slash motion */
-body.theme-demonslayer .anime-energy-streaks span,
-body.theme-aot .anime-energy-streaks span {
-  width: 2.5px;
-  height: 220px;
-  transform: rotate(-42deg);
+.list-expand-arrow-btn:active {
+  transform: scale(0.96);
 }
-/* Solo Leveling rises upward like "ARISE" shadow pillars */
-body.theme-sololeveling .anime-energy-streaks span {
-  width: 3px;
-  height: 240px;
-  transform: rotate(0deg);
-  animation-name: animeArisePillar;
+.list-expand-arrow-btn:hover {
+  border-color: var(--gold);
+  background: var(--pill-hover);
 }
-@keyframes animeStreakFlash {
-  0%, 72% { transform: translate3d(0, 0, 0) rotate(-32deg); opacity: 0; }
-  80% { opacity: 0.65; }
-  100% { transform: translate3d(180px, 125vh, 0) rotate(-32deg); opacity: 0; }
-}
-@keyframes animeArisePillar {
-  0%, 60% { transform: translate3d(0, 115vh, 0); opacity: 0; }
-  74% { opacity: 0.55; }
-  100% { transform: translate3d(0, -35vh, 0); opacity: 0; }
-}
-
-/* Floating Anime Particles (Embers / Sparks / Leaves / Shadow Wisps) */
-.anime-particles {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.anime-particles span {
-  position: absolute;
-  bottom: -22px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--vfx-c1, #c084fc);
-  box-shadow: 0 0 12px var(--vfx-c1, #c084fc), 0 0 24px var(--vfx-c1, #c084fc);
-  opacity: 0;
-  animation: animeParticleRise 10s linear infinite;
-}
-.anime-particles span:nth-child(2n) {
-  background: var(--vfx-c2, #00e5ff);
-  box-shadow: 0 0 12px var(--vfx-c2, #00e5ff), 0 0 22px var(--vfx-c2, #00e5ff);
-  width: 4px;
-  height: 4px;
-}
-.anime-particles span:nth-child(3n) {
-  background: var(--vfx-c3, #ff1e56);
-  box-shadow: 0 0 12px var(--vfx-c3, #ff1e56), 0 0 20px var(--vfx-c3, #ff1e56);
-  width: 3.5px;
-  height: 3.5px;
-}
-/* Naruto elongated chakra/leaf embers */
-body.theme-naruto .anime-particles span {
-  border-radius: 60% 0 60% 0;
-  width: 7px;
-  height: 4px;
-}
-/* Solo Leveling smoky shadow orbs */
-body.theme-sololeveling .anime-particles span {
-  width: 7px;
-  height: 7px;
-  filter: blur(0.6px);
-}
-
-.anime-particles span:nth-child(1)  { left: 6%;  animation-duration: 9s;   animation-delay: 0s; }
-.anime-particles span:nth-child(2)  { left: 14%; animation-duration: 12s;  animation-delay: 1.5s; }
-.anime-particles span:nth-child(3)  { left: 23%; animation-duration: 10s;  animation-delay: 3.2s; }
-.anime-particles span:nth-child(4)  { left: 32%; animation-duration: 13s;  animation-delay: 0.8s; }
-.anime-particles span:nth-child(5)  { left: 41%; animation-duration: 9.5s; animation-delay: 2.6s; }
-.anime-particles span:nth-child(6)  { left: 50%; animation-duration: 11.5s;animation-delay: 4.5s; }
-.anime-particles span:nth-child(7)  { left: 59%; animation-duration: 8.8s; animation-delay: 1.9s; }
-.anime-particles span:nth-child(8)  { left: 68%; animation-duration: 12.5s;animation-delay: 0.4s; }
-.anime-particles span:nth-child(9)  { left: 77%; animation-duration: 10.2s;animation-delay: 3.7s; }
-.anime-particles span:nth-child(10) { left: 85%; animation-duration: 11s;  animation-delay: 5.2s; }
-.anime-particles span:nth-child(11) { left: 93%; animation-duration: 9.2s; animation-delay: 2.1s; }
-.anime-particles span:nth-child(12) { left: 46%; animation-duration: 14s;  animation-delay: 6s; }
-
-@keyframes animeParticleRise {
-  0% { transform: translateY(0) translateX(0) rotate(0deg) scale(0.6); opacity: 0; }
-  15% { opacity: 0.82; }
-  75% { opacity: 0.48; }
-  100% { transform: translateY(-94vh) translateX(22px) rotate(180deg) scale(1.18); opacity: 0; }
-}
-
-/* Match Event Anime Shockwave Edge Flash (4, 6, Wicket, Win) */
-#impactRippleOverlay.anime-impact-flash {
-  display: block !important;
-  animation: animeImpactPulse 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-@keyframes animeImpactPulse {
-  0% { opacity: 0; box-shadow: inset 0 0 0 0 var(--impact-col, #c084fc); }
-  25% { opacity: 1; box-shadow: inset 0 0 75px 14px var(--impact-col, #c084fc); }
-  100% { opacity: 0; box-shadow: inset 0 0 140px 0 transparent; }
+.list-expand-arrow-ico {
+  font-size: 14px;
+  line-height: 1;
 }
 
 /* ==========================================================================
@@ -1513,7 +1328,7 @@ button, .btn, .adv-pick-card, .bento-quick-pill, .nav button, .fab-btn {
 }
 
 /* Crisp, native mobile full-quality wallpaper rendering (no Ken Burns zoom blur!) */
-.anime-bg-slide {
+.custom-bg-img {
   inset: 0 !important;
   background-size: cover !important;
   background-position: center center !important;
@@ -1522,36 +1337,16 @@ button, .btn, .adv-pick-card, .bento-quick-pill, .nav button, .fab-btn {
   will-change: opacity;
   transform: translateZ(0);
 }
-.anime-bg-slide.active {
+.custom-bg-img.active {
   opacity: var(--anime-bg-opacity, 0.36) !important;
 }
 
-/* Cleaner vignette so full-quality artwork stays sharp & vibrant */
-.anime-bg-vignette {
-  background:
-    linear-gradient(180deg, rgba(4, 3, 10, 0.48) 0%, rgba(4, 3, 10, 0.16) 40%, rgba(4, 3, 10, 0.72) 100%) !important;
-}
 
 /* Hide heavy blurred ambient orbs when an anime wallpaper is active (huge mobile FPS boost) */
-body[data-anime-theme="true"] .ambient-bg {
+body[data-custom-wp="true"] .ambient-bg {
   display: none !important;
 }
 
-/* Remove heavy GPU-killing 140vmax spinning blur ring & impact edge flash */
-.anime-aura-ring,
-#impactRippleOverlay.anime-impact-flash {
-  display: none !important;
-  animation: none !important;
-}
-
-/* Lightweight 60fps particles (keep only 6 crisp particles, no blur filter) */
-.anime-particles span:nth-child(n+7) {
-  display: none !important;
-}
-.anime-particles span {
-  filter: none !important;
-  box-shadow: 0 0 6px var(--vfx-c1, #c084fc) !important;
-}
 
 /* Mobile-first responsive sizing & fast GPU glassmorphism (10px blur instead of 28-30px) */
 .glass {
@@ -1596,7 +1391,7 @@ body[data-anime-theme="true"] .ambient-bg {
    PC WIDE-SCREEN WALLPAPER FIX (Prevents Zoom/Blur on Desktop, Keeps Mobile Sharp)
    ========================================================================== */
 @media (min-width: 768px) {
-  .anime-bg-slide {
+  .custom-bg-img {
     background-size: contain !important;
     background-position: center center !important;
     background-repeat: no-repeat !important;
@@ -1844,4 +1639,241 @@ body[data-anime-theme="true"] .ambient-bg {
   font-size: 10px;
   touch-action: pan-x !important;
   scroll-snap-align: center;
+}
+
+/* ==========================================================================
+   PEARL ROYAL COMPLETE CONTRAST FIX + FILTER CHIPS + BALL DOT POLISH
+   ========================================================================== */
+body.theme-pearl .adv-pick-card,
+body.theme-pearl .adv-pick-card * {
+  color: #0f172a !important;
+}
+body.theme-pearl .adv-pick-card.selected {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(217, 119, 6, 0.12)) !important;
+  border-color: #2563eb !important;
+}
+body.theme-pearl .adv-pick-card.selected-teamA {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.18), rgba(14, 165, 233, 0.12)) !important;
+  border-color: #2563eb !important;
+}
+body.theme-pearl .adv-pick-card.selected-teamB {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.16), rgba(249, 115, 22, 0.10)) !important;
+  border-color: #e11d48 !important;
+}
+body.theme-pearl .adv-pick-check {
+  background: rgba(15, 23, 42, 0.08) !important;
+  border-color: rgba(15, 23, 42, 0.25) !important;
+  color: transparent !important;
+}
+body.theme-pearl .adv-pick-card.selected .adv-pick-check,
+body.theme-pearl .adv-pick-card.selected-teamA .adv-pick-check {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+  color: #ffffff !important;
+}
+body.theme-pearl .adv-pick-card.selected-teamB .adv-pick-check {
+  background: #e11d48 !important;
+  border-color: #e11d48 !important;
+  color: #ffffff !important;
+}
+body.theme-pearl .stat-pill,
+body.theme-pearl .leader-pro-row,
+body.theme-pearl .player-row,
+body.theme-pearl .lg-team-chip,
+body.theme-pearl .first-bat-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+body.theme-pearl .first-bat-card .fb-cta {
+  color: #ffffff !important;
+}
+body.theme-pearl .badge.dark {
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+body.theme-pearl .badge.gold {
+  background: rgba(37, 99, 235, 0.12) !important;
+  color: #1d4ed8 !important;
+  border-color: rgba(37, 99, 235, 0.36) !important;
+}
+body.theme-pearl .leader-rank-pill {
+  background: rgba(15, 23, 42, 0.07) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
+}
+body.theme-pearl .leader-bar-track,
+body.theme-pearl .h2h-bar-track {
+  background: rgba(15, 23, 42, 0.10) !important;
+}
+body.theme-pearl .chart-canvas {
+  background: rgba(15, 23, 42, 0.90) !important;
+}
+body.theme-pearl .jumbotron,
+body.theme-pearl .jumbotron * {
+  color: #ffffff;
+}
+body.theme-pearl .jumbotron .badge.gold {
+  background: rgba(245, 197, 66, 0.22) !important;
+  color: #fde047 !important;
+  border-color: rgba(245, 197, 66, 0.55) !important;
+}
+body.theme-pearl .jumbotron .badge.dark {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+body.theme-pearl .promo-hub-card,
+body.theme-pearl .promo-hub-card div {
+  color: #0f172a !important;
+}
+
+/* Filter Chips Row (Players & Leaderboard) */
+.filter-chip-row {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.filter-chip-row::-webkit-scrollbar { display: none; }
+.filter-chip-row .btn {
+  flex: 1 0 auto;
+  padding: 5px 9px;
+  font-size: 8.5px;
+  border-radius: 99px;
+}
+
+/* Run-Type Over Ball Dots */
+.over-ball-dot {
+  min-width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.over-ball-dot.dot-six {
+  background: linear-gradient(135deg, #a855f7, #6366f1);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(168, 85, 247, 0.45);
+}
+.over-ball-dot.dot-four {
+  background: linear-gradient(135deg, #ffe07a, #f5c542);
+  color: #111111;
+  box-shadow: 0 3px 10px rgba(245, 197, 66, 0.4);
+}
+.over-ball-dot.dot-wkt {
+  background: linear-gradient(135deg, #ff375f, #e11d48);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(255, 55, 95, 0.45);
+}
+.over-ball-dot.dot-extra {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+.over-ball-dot.dot-run {
+  background: var(--pill-bg);
+  color: var(--text);
+}
+
+/* ==========================================================================
+   V12 PRO POLISH • CRISP AVATAR RINGS, MINI FORM PILLS, MODAL SNAPSHOTS & VOICE PULSE
+   ========================================================================== */
+.avatar {
+  position: relative;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+.avatar-ring-pro {
+  box-shadow: 0 0 0 2px var(--ring-col, var(--gold)), 0 0 12px -2px var(--ring-col, var(--gold)), 0 4px 10px rgba(0, 0, 0, 0.45) !important;
+}
+body.theme-pearl .avatar-ring-pro {
+  box-shadow: 0 0 0 2px var(--ring-col, #2563eb), 0 4px 12px rgba(15, 23, 42, 0.14) !important;
+}
+
+.mini-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.mini-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.25px;
+  line-height: 1.2;
+}
+.mini-stat-pill.win {
+  background: rgba(0, 230, 118, 0.14);
+  color: #00e676;
+  border: 1px solid rgba(0, 230, 118, 0.32);
+}
+.mini-stat-pill.streak {
+  background: rgba(255, 159, 10, 0.16);
+  color: #ff9f0a;
+  border: 1px solid rgba(255, 159, 10, 0.36);
+}
+.mini-stat-pill.form {
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--cyan);
+  border: 1px solid rgba(56, 189, 248, 0.30);
+}
+body.theme-pearl .mini-stat-pill.win {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+  border-color: rgba(5, 150, 105, 0.3);
+}
+body.theme-pearl .mini-stat-pill.streak {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.3);
+}
+body.theme-pearl .mini-stat-pill.form {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.3);
+}
+
+/* Quick Stats Snapshot Cards in Next Batter / Change Bowler Modals */
+.modal-pick-snap-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px !important;
+  text-align: left;
+  border-radius: 15px !important;
+}
+.modal-pick-snap-sub {
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+/* Live Voice Listening Pulse Animation */
+@keyframes voiceMicPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.55); }
+  50% { box-shadow: 0 0 0 6px rgba(0, 230, 118, 0); }
+}
+.voice-listening-active {
+  background: rgba(0, 230, 118, 0.26) !important;
+  color: #00e676 !important;
+  border-color: rgba(0, 230, 118, 0.7) !important;
+  animation: voiceMicPulse 1.3s ease-in-out infinite;
 }
