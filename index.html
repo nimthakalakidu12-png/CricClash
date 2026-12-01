@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15.1">
+<link rel="stylesheet" href="style.css?v=16.0">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -92,7 +92,7 @@
   <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD BANNER (HOME TOP) -->
   <div id="homePromoBannerWrap" style="display:none"></div>
 
-  <div class="glass hero holo-card hero-compact-card">
+  <div class="glass hero holo-card hero-compact-card specular-tilt-card">
     <div class="hero-top-row">
       <div style="min-width:0">
         <span class="sync-pill" style="padding:3px 8px;font-size:7.5px"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
@@ -305,6 +305,14 @@
 <!-- MATCH PAGE -->
 <div id="matchPage" class="page">
   <div class="jumbotron" id="liveJumbotronBox" style="margin-bottom:11px">
+    <!-- Big-Moment Broadcast Ticker Overlay (4 / 6 / W / HAT-TRICK) -->
+    <div id="broadcastMomentBanner" class="broadcast-moment-banner" aria-hidden="true">
+      <span id="bmBannerIcon" class="bm-icon">🚀</span>
+      <div class="bm-copy">
+        <div id="bmBannerTitle" class="bm-title">MAXIMUM SIX!</div>
+        <div id="bmBannerSub" class="bm-sub">INTO THE STANDS</div>
+      </div>
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:7px">
         <button class="match-back-btn" onclick="pauseAndExitToHome()" title="Pause & Exit">←</button>
@@ -428,6 +436,10 @@
     <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
       <div style="font-size:8px;font-weight:800;color:var(--muted);margin-bottom:4px">THIS OVER</div>
       <div style="display:flex;gap:6px;overflow-x:auto" id="currentOverDots"></div>
+      <div id="recentOversHeatWrap" style="display:none;margin-top:7px;padding-top:6px;border-top:1px dashed var(--border)">
+        <div style="font-size:7.5px;font-weight:900;color:var(--muted);margin-bottom:4px;letter-spacing:0.5px">RECENT OVERS HEAT</div>
+        <div id="recentOversHeatStrip" class="over-heat-strip"></div>
+      </div>
     </div>
   </div>
 
@@ -621,6 +633,31 @@
       <div id="themeBtn_crimson" class="theme-card-btn" onclick="setAppTheme('crimson')">🔥 Crimson Fire</div>
     </div>
 
+    <!-- Glass Frost Depth & Custom Accent Swatch -->
+    <div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:10px;font-weight:900;color:var(--gold);letter-spacing:0.5px">✨ GLASS FROST DEPTH</span>
+        <span id="glassDepthBadge" class="badge gold" style="font-size:7px">MEDIUM</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">
+        <button type="button" id="glassDepth_low" class="btn light" style="padding:7px 4px;font-size:9px" onclick="setGlassDepth('low')">🫧 LOW</button>
+        <button type="button" id="glassDepth_medium" class="btn light active" style="padding:7px 4px;font-size:9px" onclick="setGlassDepth('medium')">💎 MEDIUM</button>
+        <button type="button" id="glassDepth_ultra" class="btn light" style="padding:7px 4px;font-size:9px" onclick="setGlassDepth('ultra')">🧊 ULTRA</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:10px;font-weight:900;color:var(--cyan);letter-spacing:0.5px">🎨 CUSTOM ACCENT HIGHLIGHT</span>
+        <button type="button" class="btn light" style="padding:2px 8px;font-size:7.5px;border-radius:99px" onclick="setCustomAccentColor('')">RESET</button>
+      </div>
+      <div id="customAccentSwatches" class="accent-swatch-row">
+        <button type="button" class="accent-swatch-dot" data-accent="#f5c542" style="background:#f5c542" onclick="setCustomAccentColor('#f5c542')" title="Gold"></button>
+        <button type="button" class="accent-swatch-dot" data-accent="#00e676" style="background:#00e676" onclick="setCustomAccentColor('#00e676')" title="Emerald"></button>
+        <button type="button" class="accent-swatch-dot" data-accent="#38bdf8" style="background:#38bdf8" onclick="setCustomAccentColor('#38bdf8')" title="Sapphire"></button>
+        <button type="button" class="accent-swatch-dot" data-accent="#ff375f" style="background:#ff375f" onclick="setCustomAccentColor('#ff375f')" title="Crimson Rose"></button>
+        <button type="button" class="accent-swatch-dot" data-accent="#a855f7" style="background:#a855f7" onclick="setCustomAccentColor('#a855f7')" title="Royal Violet"></button>
+        <button type="button" class="accent-swatch-dot" data-accent="#ff9f0a" style="background:#ff9f0a" onclick="setCustomAccentColor('#ff9f0a')" title="Amber"></button>
+      </div>
+    </div>
+
     <!-- Custom Gallery Wallpaper Studio (Play Store Safe) -->
     <div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border)">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
@@ -653,7 +690,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v15.1</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v16.0</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -885,6 +922,21 @@
   </div>
 </div>
 
+<!-- 1:1 Holographic Player Trading Card Modal -->
+<div id="playerTradingCardModal" class="modal" style="z-index:20500" onclick="closePlayerTradingCardModal()">
+  <div class="modal-content" style="padding:0;overflow:hidden;max-width:380px" onclick="event.stopPropagation()">
+    <button class="close-x" onclick="closePlayerTradingCardModal()">✕</button>
+    <div style="padding:14px;padding-top:44px">
+      <div style="font-size:14px;font-weight:900;text-align:center;color:var(--gold);margin-bottom:8px">🃏 1:1 PRO PLAYER TRADING CARD</div>
+      <canvas id="playerTradingCardCanvas" width="1080" height="1080" style="width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:18px;border:1.5px solid var(--gold);background:#05060d;display:block;margin:0 auto;box-shadow:0 12px 30px rgba(0,0,0,0.6)"></canvas>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+        <button type="button" class="btn gold uniform-btn" onclick="downloadPlayerTradingCard()">📥 SAVE CARD</button>
+        <button type="button" class="btn dark uniform-btn" style="background:#25D366;color:#111;border:none" onclick="sharePlayerTradingCard()">📲 SHARE CARD</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 1:1 Square HD Match Poster Modal -->
 <div id="certificateModal" class="modal" style="z-index:20000" onclick="closeCertificate()">
   <div class="modal-content" style="padding:0;overflow:hidden;max-width:380px" onclick="event.stopPropagation()">
@@ -996,6 +1048,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=15.1"></script>
+<script src="script.js?v=16.0"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ try {
 } catch (e) {}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', customWpOpacity: 32, customWpBlur: 0 };
+var settings = { appTheme: 'oled', voice: true, sfx: true, autoSave: true, commTone: 'hype', customWpOpacity: 32, customWpBlur: 0, glassDepth: 'medium', customAccent: '' };
 var APP_THEMES = ['oled', 'pearl', 'ipl', 'turf', 'cyber', 'crimson'];
 var PAGE_ORDER = ['home', 'profiles', 'leader', 'league', 'trophy', 'settings'];
 var lastPageIndex = 0;
@@ -1152,6 +1152,7 @@ function setAppTheme(themeName) {
         if (btn) btn.classList.toggle('active', t === themeName);
     });
     applySavedCustomWallpaper();
+    applyVisualPolishSettings(true);
     saveSettings();
     if (currentActivePageId === 'profiles') renderProfiles();
     if (currentActivePageId === 'leader') renderLeader(currentTab);
@@ -1724,7 +1725,9 @@ function openPlayerDetail(idx) {
         '<div class="stat-pill"><div style="font-size:7px;color:var(--muted)">5W HAULS</div><div style="font-size:13px;font-weight:900;color:var(--gold)">' + (c.fiveWicketHauls || 0) + '</div></div></div>' +
         '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)"><div style="font-size:8px;font-weight:900;color:var(--gold);margin-bottom:4px">🎖️ BADGES (' + allUnlocked.length + '/' + MASTER_BADGES.length + ')</div>' +
         '<div style="display:flex;flex-wrap:wrap">' + badgesHtml + '</div></div>' +
-        '<button class="btn light uniform-btn" style="margin-top:10px" onclick="closePlayerDetail()">← CLOSE</button></div>';
+        '<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;margin-top:10px">' +
+        '<button type="button" class="btn gold uniform-btn" onclick="openPlayerTradingCardModal(' + idx + ')">🃏 1:1 PLAYER CARD</button>' +
+        '<button type="button" class="btn light uniform-btn" onclick="closePlayerDetail()">← CLOSE</button></div></div>';
 
     document.getElementById('playerDetailModal').classList.add('open');
     setTimeout(function() {
@@ -2170,10 +2173,12 @@ function score(runs) {
     } else if (runs === 4) {
         playSFX('four');
         triggerImpactEffect('four');
+        triggerBroadcastMomentBanner('four', batter.name + ' CRACKS A BOUNDARY!');
         speakCommentary(pickRandomCommentary('four'));
     } else if (runs === 6) {
         playSFX('six');
         triggerImpactEffect('six');
+        triggerBroadcastMomentBanner('six', batter.name + ' LAUNCHES IT HUGE!');
         speakCommentary(pickRandomCommentary('six'));
     } else if (runs === 0) {
         playSFX('dot'); speakCommentary(pickRandomCommentary('dot'));
@@ -2239,7 +2244,15 @@ function confirmWicket(howOut) {
     allBalls.push({ label: 'W', runs: 0, legal: true, wicket: true, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('wicket');
     triggerImpactEffect('wicket');
-    speakCommentary(pickRandomCommentary('wicket'));
+    var recentLegal3 = allBalls.filter(function(b) { return b.legal; }).slice(-3);
+    var isHatTrick = (recentLegal3.length === 3 && recentLegal3.every(function(b) { return b.wicket && b.bowler === bowler.name; }));
+    if (isHatTrick) {
+        triggerBroadcastMomentBanner('hattrick', bowler.name.toUpperCase() + ' • 3 IN 3!');
+        launchConfetti(24);
+    } else {
+        triggerBroadcastMomentBanner('wicket', batter.name + ' • ' + howOut.toUpperCase());
+    }
+    speakCommentary(isHatTrick ? ('UNBELIEVABLE! HAT-TRICK FOR ' + bowler.name + '!') : pickRandomCommentary('wicket'));
 
     if (matchMode === 'ffa') {
         var remainingFFA = ffaPlayers.filter(function(p) { return !p.out; });
@@ -2588,7 +2601,7 @@ function openPostMatchSummaryModal(idx) {
         '<div style="font-size:17px;font-family:\'Space Grotesk\',sans-serif;font-weight:900;margin-top:3px">' + m.inn2Score + '</div></div>') : '') +
         '</div>' +
 
-        '<div class="summary-stagger-3 mvp-spotlight-card" style="margin-bottom:10px;text-align:left">' +
+        '<div class="summary-stagger-3 mvp-spotlight-card specular-tilt-card" style="margin-bottom:10px;text-align:left">' +
         '<div style="display:flex;align-items:center;justify-content:space-between">' +
         '<div style="display:flex;align-items:center;gap:10px">' + getAvatarHTML(mvp, 46, 15) +
         '<div><div style="font-size:8px;font-weight:900;color:var(--gold);letter-spacing:1px">🏅 PLAYER OF THE MATCH</div>' +
@@ -2613,6 +2626,7 @@ function openPostMatchSummaryModal(idx) {
         '</div></div>';
 
     document.getElementById('postMatchSummaryModal').classList.add('open');
+    bindSpecularTiltCards();
     launchConfetti(26);
 }
 function closePostMatchSummaryModal() { document.getElementById('postMatchSummaryModal').classList.remove('open'); }
@@ -2791,23 +2805,27 @@ function updateLiveWinPredictor(totalRuns, legalBalls) {
         }
     }
 
+    var colA = getActiveSideAccentColor('A');
+    var colB = getActiveSideAccentColor('B');
     var lblA = document.getElementById('winPredTeamA'), lblB = document.getElementById('winPredTeamB');
     var barA = document.getElementById('winPredBarA'), barB = document.getElementById('winPredBarB');
-    if (lblA) lblA.textContent = teamAName.toUpperCase() + ' ' + probA + '%';
-    if (lblB) lblB.textContent = teamBName.toUpperCase() + ' ' + probB + '%';
-    if (barA) barA.style.width = probA + '%';
-    if (barB) barB.style.width = probB + '%';
+    if (lblA) { lblA.textContent = teamAName.toUpperCase() + ' ' + probA + '%'; lblA.style.color = colA; }
+    if (lblB) { lblB.textContent = teamBName.toUpperCase() + ' ' + probB + '%'; lblB.style.color = colB; }
+    if (barA) { barA.style.width = probA + '%'; barA.style.background = colA; }
+    if (barB) { barB.style.width = probB + '%'; barB.style.background = colB; }
 }
 
 function updateMatchUI() {
     var totalRuns = getTotalRuns(), legalBalls = getLegalBallsCount(), oversStr = formatOvers(legalBalls);
     document.getElementById('liveBattingTeamLabel').textContent = matchMode === 'ffa' ? (battingTeam[cur] ? battingTeam[cur].name + ' (SOLO)' : 'FFA') : (isSecondInnings ? teamBName : teamAName);
     
+    syncLiveJumbotronTeamGlow();
     var projEl = document.getElementById('projectedText');
-    projEl.textContent = totalRuns + '/' + wicketsDown;
-    projEl.classList.remove('score-pop-anim');
-    void projEl.offsetWidth;
-    projEl.classList.add('score-pop-anim');
+    var nextScoreStr = totalRuns + '/' + wicketsDown;
+    if (projEl.textContent !== nextScoreStr) {
+        projEl.textContent = nextScoreStr;
+        triggerNumberRollAnim(projEl);
+    }
 
     document.getElementById('overText').textContent = oversStr;
     document.getElementById('maxOverText').textContent = maxOvers === 999 ? '∞' : maxOvers;
@@ -2847,7 +2865,7 @@ function updateMatchUI() {
         var b1Sr = b1.balls > 0 ? ((b1.runs / b1.balls) * 100).toFixed(1) : '0.0';
         document.getElementById('batterStats').textContent = b1.runs + ' (' + b1.balls + ' balls)';
         var srPill = document.getElementById('strikerSrPill');
-        if (srPill) srPill.textContent = 'SR ' + b1Sr;
+        if (srPill && srPill.textContent !== ('SR ' + b1Sr)) { srPill.textContent = 'SR ' + b1Sr; triggerNumberRollAnim(srPill); }
         var bndPill = document.getElementById('strikerBoundaryPill');
         if (bndPill) bndPill.textContent = '4s:' + b1.fours + ' • 6s:' + b1.sixes;
         var av1 = document.getElementById('photoAvatar');
@@ -2897,6 +2915,7 @@ function updateMatchUI() {
         if (idx === currOver.length - 1) dotCls += ' ball-dot-pop';
         return '<span class="' + dotCls + '">' + d + '</span>';
     }).join('');
+    renderRecentOversHeatStrip();
     renderBallTimelineFeed();
 }
 
@@ -4032,11 +4051,11 @@ function renderLeagues() {
                     if ((c.wickets || 0) > bestBowlWkts) { bestBowlWkts = c.wickets || 0; bestBowlName = pn; }
                 });
             }
-            awardsHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
-                '<div class="stat-pill" style="border-color:var(--gold)"><div style="font-size:7px;color:var(--gold);font-weight:900">🏏 GOLDEN BAT</div><div style="font-size:10px;font-weight:900;margin-top:2px">' + bestBatName + ' (' + bestBatRuns + 'R)</div></div>' +
-                '<div class="stat-pill" style="border-color:var(--cyan)"><div style="font-size:7px;color:var(--cyan);font-weight:900">🎯 GOLDEN BALL</div><div style="font-size:10px;font-weight:900;margin-top:2px">' + bestBowlName + ' (' + bestBowlWkts + 'W)</div></div></div>';
+            awardsHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px">' +
+                '<div class="trophy-award-card golden-bat"><div style="font-size:16px;line-height:1">🏏</div><div style="font-size:7px;color:var(--gold);font-weight:900;letter-spacing:0.7px;margin-top:2px">GOLDEN BAT AWARD</div><div style="font-size:10.5px;font-weight:900;margin-top:2px">' + bestBatName + '</div><div style="font-size:8.5px;color:var(--gold);font-weight:800">' + bestBatRuns + ' RUNS</div></div>' +
+                '<div class="trophy-award-card golden-ball"><div style="font-size:16px;line-height:1">🎯</div><div style="font-size:7px;color:var(--cyan);font-weight:900;letter-spacing:0.7px;margin-top:2px">GOLDEN BALL AWARD</div><div style="font-size:10.5px;font-weight:900;margin-top:2px">' + bestBowlName + '</div><div style="font-size:8.5px;color:var(--cyan);font-weight:800">' + bestBowlWkts + ' WKTS</div></div></div>';
         }
-        var champBanner = lg.champion ? ('<div style="background:linear-gradient(135deg,rgba(245,197,66,0.25),rgba(0,230,118,0.2));border:1.5px solid var(--gold);padding:8px;border-radius:12px;text-align:center;margin-bottom:6px;font-weight:900;color:var(--gold)">👑 CHAMPION: ' + lg.champion.toUpperCase() + ' 🏆</div>' + awardsHtml) : '';
+        var champBanner = lg.champion ? ('<div class="champ-ribbon-stage"><div class="champ-ribbon-badge">🏆 TOURNAMENT CHAMPION</div><div class="champ-name-hero"><span class="champ-crown-anim">👑</span> ' + lg.champion.toUpperCase() + ' <span class="champ-crown-anim">🏆</span></div></div>' + awardsHtml) : '';
 
         var activeLgView = leagueViewModes[lg.id] || (lg.type === 'knockout' ? 'bracket' : 'table');
         var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
@@ -4864,6 +4883,8 @@ function importLocalJsonBackup(input) {
                 settings = Object.assign(settings, parsed.settings);
                 saveSettings();
                 setAppTheme(settings.appTheme || 'oled');
+    applyVisualPolishSettings(true);
+    bindSpecularTiltCards();
             }
             applyRestoredPayload(parsed, false);
         } catch (err) {
@@ -5213,7 +5234,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v15.1';
+var APP_BUILD_VERSION = 'v16.0';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -5415,6 +5436,435 @@ function sendSpectatorReaction(emoji) {
         } catch (e) {}
     }
 }
+
+
+/* ==========================================================================
+   V16 ULTRA VISUAL POLISH ENGINE
+   - Team-Color Dynamic Jumbotron Glow & Over Heat Strip
+   - Big-Moment Broadcast Banner (4 / 6 / W / HAT-TRICK)
+   - Glass Frost Depth & Custom Accent Swatch Controls
+   - Animated Number Rollers & 3D Specular Tilt Sheen
+   - 1:1 Holographic Player Trading Card PNG Generator
+   ========================================================================== */
+function getActiveSideAccentColor(side) {
+    if (matchMode === 'team') {
+        return getReadableThemeColor(side === 'A' ? (teamAColor || '#4285f4') : (teamBColor || '#ff1744'));
+    }
+    var sq = side === 'A' ? teamA : teamB;
+    var p = (sq && sq[0]) ? sq[0] : null;
+    if (p && p.theme) return getReadableThemeColor(p.theme);
+    return side === 'A' ? '#f5c542' : '#38bdf8';
+}
+
+function syncLiveJumbotronTeamGlow() {
+    var box = document.getElementById('liveJumbotronBox');
+    if (!box) return;
+    var batCol = '#f5c542', bowlCol = '#38bdf8';
+    if (matchMode === 'ffa') {
+        var b = battingTeam[cur];
+        batCol = (b && b.theme) ? getReadableThemeColor(b.theme) : '#f5c542';
+    } else if (isSecondInnings) {
+        batCol = getActiveSideAccentColor('B');
+        bowlCol = getActiveSideAccentColor('A');
+    } else {
+        batCol = getActiveSideAccentColor('A');
+        bowlCol = getActiveSideAccentColor('B');
+    }
+    box.style.setProperty('--jumbo-bat-glow', batCol);
+    box.style.setProperty('--jumbo-bowl-glow', bowlCol);
+}
+
+var bmBannerTimer = null;
+function triggerBroadcastMomentBanner(type, subtitle) {
+    var el = document.getElementById('broadcastMomentBanner');
+    if (!el) return;
+    var ico = document.getElementById('bmBannerIcon');
+    var ttl = document.getElementById('bmBannerTitle');
+    var sub = document.getElementById('bmBannerSub');
+
+    var cfg = {
+        four:     { icon: '⚡', title: 'SUPER FOUR!',    cls: 'bm-four' },
+        six:      { icon: '🚀', title: 'MAXIMUM SIX!',   cls: 'bm-six' },
+        wicket:   { icon: '🎯', title: 'WICKET DOWN!',   cls: 'bm-wicket' },
+        hattrick: { icon: '🔥', title: 'HAT-TRICK!!!',   cls: 'bm-hattrick' }
+    }[type] || { icon: '🏏', title: 'BIG MOMENT!', cls: 'bm-four' };
+
+    el.className = 'broadcast-moment-banner ' + cfg.cls;
+    if (ico) ico.textContent = cfg.icon;
+    if (ttl) ttl.textContent = cfg.title;
+    if (sub) sub.textContent = (subtitle || 'STADIUM LIVE').toUpperCase();
+
+    void el.offsetWidth;
+    el.classList.add('bm-active');
+    if (bmBannerTimer) clearTimeout(bmBannerTimer);
+    bmBannerTimer = setTimeout(function() {
+        el.classList.remove('bm-active');
+    }, 1600);
+}
+
+function renderRecentOversHeatStrip() {
+    var wrap = document.getElementById('recentOversHeatWrap');
+    var strip = document.getElementById('recentOversHeatStrip');
+    if (!wrap || !strip) return;
+    if (!overByOver || !overByOver.length) {
+        wrap.style.display = 'none';
+        strip.innerHTML = '';
+        return;
+    }
+    wrap.style.display = 'block';
+    var totalOv = overByOver.length;
+    var startIdx = Math.max(0, totalOv - 3);
+    var htmlParts = [];
+    for (var i = startIdx; i < totalOv; i++) {
+        var r = overByOver[i] || 0;
+        var w = overWickets[i] || 0;
+        var cls = 'over-heat-pill ';
+        var tag = '';
+        if (w > 0) { cls += 'heat-wkt'; tag = ' • ' + w + 'W'; }
+        else if (r >= 12) { cls += 'heat-hot'; tag = ' 🔥'; }
+        else if (r <= 5) { cls += 'heat-tight'; tag = ' 🛡️'; }
+        htmlParts.push('<span class="' + cls + '">O' + (i + 1) + ': ' + r + 'R' + tag + '</span>');
+    }
+    strip.innerHTML = htmlParts.join('');
+}
+
+function triggerNumberRollAnim(el) {
+    if (!el) return;
+    el.classList.remove('num-roll-tick');
+    void el.offsetWidth;
+    el.classList.add('num-roll-tick');
+}
+
+function setGlassDepth(level, silent) {
+    var valid = ['low', 'medium', 'ultra'];
+    if (!valid.includes(level)) level = 'medium';
+    settings.glassDepth = level;
+    document.body.setAttribute('data-glass-depth', level);
+    valid.forEach(function(lv) {
+        var btn = document.getElementById('glassDepth_' + lv);
+        if (btn) btn.classList.toggle('active', lv === level);
+    });
+    var badge = document.getElementById('glassDepthBadge');
+    if (badge) badge.textContent = level.toUpperCase();
+    if (!silent) {
+        saveSettings();
+        showToast('✨ Glass Depth: ' + level.toUpperCase());
+    }
+}
+
+function setCustomAccentColor(hex, silent) {
+    settings.customAccent = hex || '';
+    if (hex) {
+        document.body.style.setProperty('--gold', hex);
+        document.body.style.setProperty('--gold2', hex);
+        document.body.style.setProperty('--border-hi', hex);
+    } else {
+        document.body.style.removeProperty('--gold');
+        document.body.style.removeProperty('--gold2');
+        document.body.style.removeProperty('--border-hi');
+    }
+    document.querySelectorAll('.accent-swatch-dot').forEach(function(dot) {
+        dot.classList.toggle('active', Boolean(hex && dot.getAttribute('data-accent') === hex));
+    });
+    if (!silent) {
+        saveSettings();
+        showToast(hex ? '🎨 Custom Accent Applied!' : '🎨 Theme Accent Restored');
+    }
+}
+
+function applyVisualPolishSettings(silent) {
+    setGlassDepth(settings.glassDepth || 'medium', true);
+    setCustomAccentColor(settings.customAccent || '', true);
+}
+
+/* 3D Specular Tilt Sheen Binding for Hero & Post-Match MVP Cards */
+function bindSpecularTiltCards() {
+    document.querySelectorAll('.specular-tilt-card').forEach(function(card) {
+        if (card.getAttribute('data-tilt-bound') === '1') return;
+        card.setAttribute('data-tilt-bound', '1');
+        card.addEventListener('pointermove', function(e) {
+            var rect = card.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            var px = (e.clientX - rect.left) / rect.width;
+            var py = (e.clientY - rect.top) / rect.height;
+            var rx = ((0.5 - py) * 7).toFixed(2) + 'deg';
+            var ry = ((px - 0.5) * 8).toFixed(2) + 'deg';
+            card.style.setProperty('--tilt-x', rx);
+            card.style.setProperty('--tilt-y', ry);
+            card.style.setProperty('--sheen-x', Math.round(px * 100) + '%');
+            card.style.setProperty('--sheen-y', Math.round(py * 100) + '%');
+            card.style.setProperty('--sheen-opacity', '0.78');
+        }, { passive: true });
+        card.addEventListener('pointerleave', function() {
+            card.style.setProperty('--tilt-x', '0deg');
+            card.style.setProperty('--tilt-y', '0deg');
+            card.style.setProperty('--sheen-opacity', '0.35');
+        }, { passive: true });
+    });
+}
+
+/* ================== 1:1 HOLOGRAPHIC PLAYER TRADING CARD (1080x1080 PNG) ================== */
+var activeTradingCardPlayerName = 'player';
+
+function openPlayerTradingCardModal(idx) {
+    var p = players[idx];
+    if (!p) return;
+    activeTradingCardPlayerName = (p.name || 'player').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    var c = p.career || {};
+    checkAndAwardBadges(p);
+    var radar = computePlayerRadarMetrics(p);
+    var avg = c.matches ? (c.runs / c.matches).toFixed(1) : '0.0';
+    var sr = c.balls ? ((c.runs / c.balls) * 100).toFixed(1) : '0.0';
+    var winPct = c.matches ? Math.round(((c.wins || 0) / c.matches) * 100) : 0;
+    var econ = c.ballsBowled ? ((c.runsConceded / c.ballsBowled) * 6).toFixed(2) : '0.00';
+    var accent = p.theme || '#f5c542';
+
+    var canvas = document.getElementById('playerTradingCardCanvas');
+    if (!canvas) return;
+    canvas.width = 1080; canvas.height = 1080;
+    var ctx = canvas.getContext('2d');
+
+    function renderCardArtwork(avatarImg) {
+        // 1. Deep Holographic Obsidian Base
+        var bg = ctx.createLinearGradient(0, 0, 1080, 1080);
+        bg.addColorStop(0, '#040610');
+        bg.addColorStop(0.45, '#0e1730');
+        bg.addColorStop(1, '#060814');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1080, 1080);
+
+        // 2. Holographic Glow Orbs
+        var g1 = ctx.createRadialGradient(240, 220, 20, 240, 220, 520);
+        g1.addColorStop(0, 'rgba(245, 197, 66, 0.30)');
+        g1.addColorStop(1, 'rgba(245, 197, 66, 0)');
+        ctx.fillStyle = g1; ctx.fillRect(0, 0, 1080, 1080);
+
+        var g2 = ctx.createRadialGradient(860, 820, 20, 860, 820, 520);
+        g2.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+        g2.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = g2; ctx.fillRect(0, 0, 1080, 1080);
+
+        // Diagonal holographic foil streaks
+        ctx.save();
+        ctx.globalAlpha = 0.065;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(0, 320); ctx.lineTo(420, 0); ctx.lineTo(580, 0); ctx.lineTo(0, 480); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(1080, 560); ctx.lineTo(540, 1080); ctx.lineTo(720, 1080); ctx.lineTo(1080, 740); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // 3. Outer Metallic Pro Frame & Corner Brackets
+        drawRoundedRectPath(ctx, 30, 30, 1020, 1020, 38);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        drawRoundedRectPath(ctx, 48, 48, 984, 984, 30);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 4. Top Header Brand Pill
+        drawRoundedRectPath(ctx, 320, 68, 440, 42, 21);
+        ctx.fillStyle = 'rgba(245, 197, 66, 0.18)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 197, 66, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 19px Outfit, sans-serif';
+        ctx.fillText('⚡ CRIC CLASH  •  PRO PLAYER CARD', 540, 96);
+
+        // 5. Left OVR Rating Shield Crest
+        drawRoundedRectPath(ctx, 82, 148, 190, 216, 26);
+        var ovrGrad = ctx.createLinearGradient(82, 148, 272, 364);
+        ovrGrad.addColorStop(0, 'rgba(245, 197, 66, 0.28)');
+        ovrGrad.addColorStop(1, 'rgba(15, 23, 42, 0.78)');
+        ctx.fillStyle = ovrGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#f5c542';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 22px Outfit, sans-serif';
+        ctx.fillText('OVERALL', 177, 190);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 88px "Space Grotesk", sans-serif';
+        ctx.fillText(String(radar.ovr), 177, 282);
+        ctx.fillStyle = '#00e676';
+        ctx.font = '900 20px Outfit, sans-serif';
+        ctx.fillText('WIN ' + winPct + '%', 177, 334);
+
+        // 6. Center Circular Holographic Player Portrait
+        var avCx = 540, avCy = 256, avR = 112;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(avCx, avCy, avR + 9, 0, Math.PI * 2);
+        ctx.strokeStyle = accent; ctx.lineWidth = 6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(avCx, avCy, avR, 0, Math.PI * 2); ctx.clip();
+        if (avatarImg) {
+            var side = Math.min(avatarImg.width, avatarImg.height);
+            var sx = (avatarImg.width - side) / 2, sy = (avatarImg.height - side) / 2;
+            ctx.drawImage(avatarImg, sx, sy, side, side, avCx - avR, avCy - avR, avR * 2, avR * 2);
+        } else {
+            var avBg = ctx.createLinearGradient(avCx - avR, avCy - avR, avCx + avR, avCy + avR);
+            avBg.addColorStop(0, '#1e293b'); avBg.addColorStop(1, '#0f172a');
+            ctx.fillStyle = avBg; ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+            ctx.fillStyle = accent;
+            ctx.font = '900 84px "Space Grotesk", sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.fillText((p.name || '?').substring(0, 2).toUpperCase(), avCx, avCy + 4);
+            ctx.textBaseline = 'alphabetic';
+        }
+        ctx.restore();
+
+        // 7. Right 6-Axis Mini Radar Emblem on Canvas
+        drawRoundedRectPath(ctx, 808, 148, 190, 216, 26);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '900 16px Outfit, sans-serif';
+        ctx.fillText('SKILL RADAR', 903, 180);
+
+        var rcx = 903, rcy = 272, rRad = 66;
+        for (var rg = 1; rg <= 3; rg++) {
+            ctx.beginPath();
+            for (var ai = 0; ai < 6; ai++) {
+                var ang = (Math.PI * 2 * ai) / 6 - Math.PI / 2;
+                var rx = rcx + (rRad * rg / 3) * Math.cos(ang);
+                var ry = rcy + (rRad * rg / 3) * Math.sin(ang);
+                if (ai === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        for (var vi = 0; vi < 6; vi++) {
+            var ratio = Math.max(0.18, Math.min(1, (radar.values[vi] || 20) / 100));
+            var vang = (Math.PI * 2 * vi) / 6 - Math.PI / 2;
+            var vx = rcx + rRad * ratio * Math.cos(vang);
+            var vy = rcy + rRad * ratio * Math.sin(vang);
+            if (vi === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 8. Player Nameplate Banner
+        var pNameUp = (p.name || 'PLAYER').toUpperCase();
+        fitPosterText(ctx, pNameUp, 860, 62, '900', '"Space Grotesk", sans-serif');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(pNameUp, 540, 448);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '800 23px Outfit, sans-serif';
+        ctx.fillText('MATCHES: ' + (c.matches || 0) + '   •   WINS: ' + (c.wins || 0) + '   •   BEST STREAK: ' + (c.maxStreak || 0) + '🔥', 540, 492);
+
+        // 9. Pro 6-Tile Career Stats Grid (3x2)
+        var statTiles = [
+            { lbl: '🏏 CAREER RUNS', val: String(c.runs || 0),      col: '#f5c542' },
+            { lbl: '⭐ HIGHEST',      val: String(c.best || 0),      col: '#fde047' },
+            { lbl: '⚡ STRIKE RATE',  val: sr,                       col: '#00e676' },
+            { lbl: '🎯 WICKETS',      val: String(c.wickets || 0),   col: '#38bdf8' },
+            { lbl: '📊 AVERAGE',      val: avg,                      col: '#e2e8f0' },
+            { lbl: '🔥 ECONOMY',      val: econ,                     col: '#c084fc' }
+        ];
+        statTiles.forEach(function(st, i) {
+            var colIdx = i % 3, rowIdx = Math.floor(i / 3);
+            var tx = 82 + colIdx * 316, ty = 528 + rowIdx * 164;
+            drawRoundedRectPath(ctx, tx, ty, 294, 142, 22);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.055)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '900 18px Outfit, sans-serif';
+            ctx.fillText(st.lbl, tx + 147, ty + 44);
+
+            ctx.fillStyle = st.col;
+            ctx.font = '900 46px "Space Grotesk", sans-serif';
+            ctx.fillText(st.val, tx + 147, ty + 108);
+        });
+
+        // 10. Top Unlocked Badges Strip
+        drawRoundedRectPath(ctx, 82, 868, 916, 98, 22);
+        ctx.fillStyle = 'rgba(245, 197, 66, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 197, 66, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        var bList = (c.badges || []).slice(-3).reverse();
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 17px Outfit, sans-serif';
+        ctx.fillText('🎖️ UNLOCKED BADGES (' + (c.badges ? c.badges.length : 0) + '/' + MASTER_BADGES.length + ')', 540, 902);
+
+        var badgeLine = bList.length ? bList.join('   •   ') : 'PLAY MATCHES TO UNLOCK CHAMPIONSHIP BADGES';
+        fitPosterText(ctx, badgeLine, 870, 23, '900', 'Outfit, sans-serif');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(badgeLine, 540, 944);
+
+        // 11. Footer
+        ctx.fillStyle = '#f5c542';
+        ctx.font = '900 20px "Space Grotesk", sans-serif';
+        ctx.fillText('CRIC CLASH  •  OFFICIAL CAREER TRADING CARD', 540, 1012);
+
+        document.getElementById('playerTradingCardModal').classList.add('open');
+    }
+
+    if (p.avatar) {
+        var img = new Image();
+        img.onload = function() { renderCardArtwork(img); };
+        img.onerror = function() { renderCardArtwork(null); };
+        img.src = p.avatar;
+    } else {
+        renderCardArtwork(null);
+    }
+}
+
+function closePlayerTradingCardModal() {
+    var m = document.getElementById('playerTradingCardModal');
+    if (m) m.classList.remove('open');
+}
+
+function downloadPlayerTradingCard() {
+    var c = document.getElementById('playerTradingCardCanvas');
+    if (!c) return;
+    var a = document.createElement('a');
+    a.download = 'cric-clash-card-' + activeTradingCardPlayerName + '.png';
+    a.href = c.toDataURL('image/png');
+    a.click();
+    showToast('📥 1:1 Player Trading Card Saved!');
+}
+
+function sharePlayerTradingCard() {
+    var c = document.getElementById('playerTradingCardCanvas');
+    if (!c) return;
+    if (navigator.canShare && c.toBlob) {
+        c.toBlob(function(blob) {
+            var file = new File([blob], 'cric-clash-player-card.png', { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+                navigator.share({ title: 'CRIC CLASH Player Card', text: 'Check out this CRIC CLASH Pro Player Card!', files: [file] }).catch(function() {});
+                return;
+            }
+            downloadPlayerTradingCard();
+        });
+    } else {
+        downloadPlayerTradingCard();
+    }
+}
+
 
 window.addEventListener('DOMContentLoaded', function() {
     loadPersistentData();
