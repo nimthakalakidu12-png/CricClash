@@ -249,6 +249,8 @@ function closeCustomDialog() {
 
 /* ================== 100% COPYRIGHT-FREE PRO STADIUM SFX SYNTHESIZER (PRO MOBILE FIXED) ================== */
 var masterSfxCompressor = null;
+var masterSfxGain = null;
+var MASTER_SFX_VOLUME = 0.34; // Balanced, pleasant stadium SFX volume (not too loud)
 
 function ensureAudioContext() {
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -256,20 +258,27 @@ function ensureAudioContext() {
     if (!sharedAudioCtx) {
         sharedAudioCtx = new AC();
     }
+    if (sharedAudioCtx && !masterSfxGain && sharedAudioCtx.createGain) {
+        try {
+            masterSfxGain = sharedAudioCtx.createGain();
+            masterSfxGain.gain.setValueAtTime(MASTER_SFX_VOLUME, sharedAudioCtx.currentTime);
+            masterSfxGain.connect(sharedAudioCtx.destination);
+        } catch (e) { masterSfxGain = null; }
+    }
     if (sharedAudioCtx && !masterSfxCompressor && sharedAudioCtx.createDynamicsCompressor) {
         try {
             masterSfxCompressor = sharedAudioCtx.createDynamicsCompressor();
-            masterSfxCompressor.threshold.setValueAtTime(-14, sharedAudioCtx.currentTime);
-            masterSfxCompressor.knee.setValueAtTime(18, sharedAudioCtx.currentTime);
+            masterSfxCompressor.threshold.setValueAtTime(-16, sharedAudioCtx.currentTime);
+            masterSfxCompressor.knee.setValueAtTime(20, sharedAudioCtx.currentTime);
             masterSfxCompressor.ratio.setValueAtTime(6, sharedAudioCtx.currentTime);
-            masterSfxCompressor.connect(sharedAudioCtx.destination);
+            masterSfxCompressor.connect(masterSfxGain || sharedAudioCtx.destination);
         } catch (e) { masterSfxCompressor = null; }
     }
     return sharedAudioCtx;
 }
 
 function getSfxOutNode(ctx) {
-    return masterSfxCompressor || ctx.destination;
+    return masterSfxCompressor || masterSfxGain || ctx.destination;
 }
 
 function runWithAudioCtx(callback) {
@@ -771,9 +780,77 @@ function cleanupExpiredPausedMatches() {
     if (pausedMatches.length !== beforeLen) saveAll(true);
 }
 
+
+/* ================== STORAGE-SAFE SERIALIZATION & AVATAR COMPRESSION ================== */
+function stripAvatarsFromPlayerList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(function(p) {
+        if (!p || typeof p !== 'object') return p;
+        var copy = Object.assign({}, p);
+        if (copy.avatar && String(copy.avatar).length > 200) copy.avatar = null;
+        return copy;
+    });
+}
+
+function sanitizeMatchRecordForStorage(rec) {
+    if (!rec || typeof rec !== 'object') return rec;
+    var clean = JSON.parse(JSON.stringify(rec));
+    if (clean.mvp && clean.mvp.avatar && String(clean.mvp.avatar).length > 200) clean.mvp.avatar = null;
+    if (clean.inn1Data) {
+        clean.inn1Data.batting = stripAvatarsFromPlayerList(clean.inn1Data.batting);
+        clean.inn1Data.bowling = stripAvatarsFromPlayerList(clean.inn1Data.bowling);
+        if (clean.inn1Data.allBalls && clean.inn1Data.allBalls.length > 180) {
+            clean.inn1Data.allBalls = clean.inn1Data.allBalls.slice(-180);
+        }
+    }
+    if (clean.inn2Data) {
+        clean.inn2Data.batting = stripAvatarsFromPlayerList(clean.inn2Data.batting);
+        clean.inn2Data.bowling = stripAvatarsFromPlayerList(clean.inn2Data.bowling);
+        if (clean.inn2Data.allBalls && clean.inn2Data.allBalls.length > 180) {
+            clean.inn2Data.allBalls = clean.inn2Data.allBalls.slice(-180);
+        }
+    }
+    if (clean.ffaData) {
+        clean.ffaData = stripAvatarsFromPlayerList(clean.ffaData);
+    }
+    return clean;
+}
+
+function safeLocalStorageSet(key, valueStr) {
+    try {
+        localStorage.setItem(key, valueStr);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+function compressAvatarImageFile(file, callback) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+        var img = new Image();
+        img.onload = function() {
+            var size = 160;
+            var canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            var ctx = canvas.getContext('2d');
+            var side = Math.min(img.width, img.height);
+            var sx = (img.width - side) / 2;
+            var sy = (img.height - side) / 2;
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+            callback(canvas.toDataURL('image/jpeg', 0.75));
+        };
+        img.onerror = function() { callback(e.target.result); };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
 function loadPersistentData() {
     try { var s = localStorage.getItem('cric_settings_v30'); if (s) settings = Object.assign(settings, JSON.parse(s)); } catch (e) {}
-    try { var h = localStorage.getItem('cric_clash_history_v10'); if (h) matchHistory = JSON.parse(h) || []; } catch (e) { matchHistory = []; }
+    try { var h = localStorage.getItem('cric_clash_history_v10'); if (h) matchHistory = (JSON.parse(h) || []).map(sanitizeMatchRecordForStorage); } catch (e) { matchHistory = []; }
     try { var pm = localStorage.getItem('cric_paused_matches_v30'); if (pm) pausedMatches = JSON.parse(pm) || []; } catch (e) { pausedMatches = []; }
     cleanupExpiredPausedMatches();
     try {
@@ -800,17 +877,47 @@ function loadPersistentData() {
 
 function saveAll(silent) {
     if (isStrictSpectatorLinkMode) return;
-    try {
-        if (matchHistory.length > 60) matchHistory = matchHistory.slice(0, 60);
-        localStorage.setItem('cric_clash_history_v10', JSON.stringify(matchHistory));
-        localStorage.setItem('cric_paused_matches_v30', JSON.stringify(pausedMatches));
-        localStorage.setItem('cric_clash_players_v10', JSON.stringify(players));
-        localStorage.setItem('cric_league_v11', JSON.stringify(leagues));
-        localStorage.setItem('cric_total_alltime_v30', String(totalAllTimeMatches));
-        if (!silent && currentGmailUser && settings.autoSave && (players.length > 0 || matchHistory.length > 0)) {
-            cloudBackup(true);
+    if (matchHistory.length > 60) matchHistory = matchHistory.slice(0, 60);
+
+    // 1. Always save lightweight critical career & tournament data FIRST so refresh NEVER loses stats!
+    safeLocalStorageSet('cric_total_alltime_v30', String(totalAllTimeMatches));
+    safeLocalStorageSet('cric_league_v11', JSON.stringify(leagues));
+
+    // 2. Save players (if oversized avatars cause quota error, strip heavy avatars only as fallback)
+    if (!safeLocalStorageSet('cric_clash_players_v10', JSON.stringify(players))) {
+        safeLocalStorageSet('cric_clash_players_v10', JSON.stringify(stripAvatarsFromPlayerList(players)));
+    }
+
+    // 3. Save sanitized matchHistory (auto-trims old ball-by-ball arrays if quota is tight)
+    var cleanHistory = matchHistory.map(sanitizeMatchRecordForStorage);
+    matchHistory = cleanHistory;
+    if (!safeLocalStorageSet('cric_clash_history_v10', JSON.stringify(cleanHistory))) {
+        var compactHistory = cleanHistory.map(function(m) {
+            var c = Object.assign({}, m);
+            if (c.inn1Data && c.inn1Data.allBalls) c.inn1Data = Object.assign({}, c.inn1Data, { allBalls: [] });
+            if (c.inn2Data && c.inn2Data.allBalls) c.inn2Data = Object.assign({}, c.inn2Data, { allBalls: [] });
+            return c;
+        });
+        if (!safeLocalStorageSet('cric_clash_history_v10', JSON.stringify(compactHistory))) {
+            safeLocalStorageSet('cric_clash_history_v10', JSON.stringify(compactHistory.slice(0, 25)));
         }
-    } catch (e) {}
+    }
+
+    // 4. Save paused matches without heavy avatars
+    var cleanPaused = (pausedMatches || []).map(function(pm) {
+        var cp = Object.assign({}, pm);
+        cp.teamA = stripAvatarsFromPlayerList(cp.teamA);
+        cp.teamB = stripAvatarsFromPlayerList(cp.teamB);
+        cp.battingTeam = stripAvatarsFromPlayerList(cp.battingTeam);
+        cp.bowlingTeam = stripAvatarsFromPlayerList(cp.bowlingTeam);
+        cp.ffaPlayers = stripAvatarsFromPlayerList(cp.ffaPlayers);
+        return cp;
+    });
+    safeLocalStorageSet('cric_paused_matches_v30', JSON.stringify(cleanPaused));
+
+    if (!silent && currentGmailUser && settings.autoSave && (players.length > 0 || matchHistory.length > 0)) {
+        cloudBackup(true);
+    }
 }
 
 function saveSettings() {
@@ -866,7 +973,12 @@ function autoSaveBallByBallState() {
     if (isStrictSpectatorLinkMode || !matchActive) return;
     try {
         var snap = buildActiveMatchSnapshot();
-        localStorage.setItem('cric_active_match_autosave_v1', JSON.stringify(snap));
+        snap.teamA = stripAvatarsFromPlayerList(snap.teamA);
+        snap.teamB = stripAvatarsFromPlayerList(snap.teamB);
+        snap.battingTeam = stripAvatarsFromPlayerList(snap.battingTeam);
+        snap.bowlingTeam = stripAvatarsFromPlayerList(snap.bowlingTeam);
+        snap.ffaPlayers = stripAvatarsFromPlayerList(snap.ffaPlayers);
+        safeLocalStorageSet('cric_active_match_autosave_v1', JSON.stringify(snap));
         if (database && currentGmailUser) {
             var key = currentGmailUser.toLowerCase().replace(/[.@]/g, '_');
             database.ref('user_active_match/' + key).set(snap).catch(function() {});
@@ -1133,11 +1245,17 @@ function setCustomWpOpacity(val, silent) {
 }
 
 function setCustomWpBlur(val, silent) {
-    var num = Math.max(0, Math.min(12, parseInt(val) || 0));
+    var num = Math.max(0, Math.min(16, parseInt(val, 10) || 0));
     settings.customWpBlur = num;
-    document.body.style.setProperty('--custom-wp-blur', num + 'px');
+    var blurVal = num + 'px';
+    document.body.style.setProperty('--custom-wp-blur', blurVal);
+    var imgEl = document.getElementById('customBgImg');
+    if (imgEl) {
+        imgEl.style.setProperty('filter', num > 0 ? ('blur(' + blurVal + ')') : 'none', 'important');
+        imgEl.style.setProperty('-webkit-filter', num > 0 ? ('blur(' + blurVal + ')') : 'none', 'important');
+    }
     var lbl = document.getElementById('customWpBlurVal');
-    if (lbl) lbl.textContent = num + 'px';
+    if (lbl) lbl.textContent = blurVal;
     var slider = document.getElementById('customWpBlurSlider');
     if (slider) slider.value = num;
     if (!silent) saveSettings();
@@ -1536,13 +1654,11 @@ function selectTheme(col) {
 
 function previewAvatar(input) {
     if (input.files && input.files[0]) {
-        var reader = new FileReader();
-        reader.onload = function(e) {
-            tempAvatar = e.target.result;
+        compressAvatarImageFile(input.files[0], function(dataUrl) {
+            tempAvatar = dataUrl;
             var prev = document.getElementById('avatarPreview');
             if (prev) prev.innerHTML = '<img src="' + tempAvatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
-        };
-        reader.readAsDataURL(input.files[0]);
+        });
     }
 }
 
@@ -1566,7 +1682,12 @@ function getAvatarHTML(p, size, fontSize) {
     size = size || 38; fontSize = fontSize || 13;
     var rawCol = (p && p.theme) ? p.theme : '#f5c542';
     var safeCol = getReadableThemeColor(rawCol);
-    if (p && p.avatar) return '<div class="avatar avatar-ring-pro" style="width:' + size + 'px;height:' + size + 'px;border-color:' + safeCol + ';--ring-col:' + safeCol + ';overflow:hidden"><img src="' + p.avatar + '" style="width:100%;height:100%;object-fit:cover"></div>';
+    var avSrc = (p && p.avatar) ? p.avatar : '';
+    if (!avSrc && p && p.name && Array.isArray(players)) {
+        var regAv = players.find(function(x) { return matchPlayerIdentity(p, x); });
+        if (regAv && regAv.avatar) avSrc = regAv.avatar;
+    }
+    if (avSrc) return '<div class="avatar avatar-ring-pro" style="width:' + size + 'px;height:' + size + 'px;border-color:' + safeCol + ';--ring-col:' + safeCol + ';overflow:hidden"><img src="' + avSrc + '" style="width:100%;height:100%;object-fit:cover"></div>';
     var initials = p && p.name ? p.name.substring(0, 2).toUpperCase() : '?';
     return '<div class="avatar avatar-ring-pro" style="width:' + size + 'px;height:' + size + 'px;font-size:' + fontSize + 'px;border-color:' + safeCol + ';--ring-col:' + safeCol + ';color:' + safeCol + '">' + initials + '</div>';
 }
@@ -1659,12 +1780,10 @@ function selectEditTheme(col) {
 }
 function previewEditAvatar(input) {
     if (input.files && input.files[0]) {
-        var r = new FileReader();
-        r.onload = function(e) {
-            editTempAvatar = e.target.result;
+        compressAvatarImageFile(input.files[0], function(dataUrl) {
+            editTempAvatar = dataUrl;
             document.getElementById('editAvatarPreview').innerHTML = '<img src="' + editTempAvatar + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
-        };
-        r.readAsDataURL(input.files[0]);
+        });
     }
 }
 function saveEditPlayer() {
@@ -2461,12 +2580,12 @@ function closeSuperOverModal() { document.getElementById('superOverModal').class
 function computeMatchMVP(rec) {
     if (rec.mode === 'ffa' && rec.ffaData && rec.ffaData.length) {
         var topFfa = rec.ffaData[0];
-        return { name: topFfa.name, avatar: topFfa.avatar, theme: topFfa.theme, runs: topFfa.runs || 0, balls: topFfa.balls || 0, wkts: topFfa.wicketsTaken || 0, pts: (topFfa.runs || 0) + ((topFfa.wicketsTaken || 0) * 20) };
+        return { name: topFfa.name || 'Player', avatar: null, theme: topFfa.theme || '#f5c542', runs: topFfa.runs || 0, balls: topFfa.balls || 0, wkts: topFfa.wicketsTaken || 0, pts: (topFfa.runs || 0) + ((topFfa.wicketsTaken || 0) * 20) };
     }
     var map = {};
     function addPerf(list, isBat) {
         (list || []).forEach(function(p) {
-            if (!map[p.name]) map[p.name] = { name: p.name, avatar: p.avatar, theme: p.theme, runs: 0, balls: 0, wkts: 0, rc: 0, pts: 0 };
+            if (!map[p.name]) map[p.name] = { name: p.name || 'Player', avatar: null, theme: p.theme || '#f5c542', runs: 0, balls: 0, wkts: 0, rc: 0, pts: 0 };
             if (isBat) { map[p.name].runs += (p.runs || 0); map[p.name].balls += (p.balls || 0); map[p.name].pts += (p.runs || 0) + ((p.fours || 0) * 2) + ((p.sixes || 0) * 4); }
             else { map[p.name].wkts += (p.wicketsTaken || 0); map[p.name].rc += (p.runsConceded || 0); map[p.name].pts += ((p.wicketsTaken || 0) * 22); }
         });
@@ -2475,6 +2594,44 @@ function computeMatchMVP(rec) {
     if (rec.inn2Data) { addPerf(rec.inn2Data.batting, true); addPerf(rec.inn2Data.bowling, false); }
     var arr = Object.keys(map).map(function(k) { return map[k]; }).sort(function(a, b) { return b.pts - a.pts; });
     return arr[0] || { name: rec.teamA, runs: 0, balls: 0, wkts: 0, pts: 0 };
+}
+
+
+function finalizePublicBroadcastMatch(record, privacy, roomCode) {
+    if (!database || privacy === 'offline') return;
+    var cleanRec = sanitizeMatchRecordForStorage(record);
+    var tasks = [];
+
+    // 1. Always remove the active live room & reactions FIRST (independent of push)
+    if (roomCode) {
+        try {
+            tasks.push(database.ref('live_rooms/' + roomCode).remove().catch(function() {}));
+            tasks.push(database.ref('live_room_reactions/' + roomCode).remove().catch(function() {}));
+        } catch (e) {}
+        stopRoomReactionsListener();
+        if (hostRoomCode === roomCode) {
+            hostRoomCode = null;
+            try { localStorage.removeItem('cric_host_room'); } catch (e) {}
+        }
+    }
+
+    // 2. Push sanitized finished match record to Public Live Hub History
+    if (privacy === 'public') {
+        try {
+            // Strip any undefined fields via JSON round-trip so Firebase NEVER throws!
+            var firebaseSafeRec = JSON.parse(JSON.stringify(cleanRec));
+            if (firebaseSafeRec.inn1Data && firebaseSafeRec.inn1Data.allBalls) delete firebaseSafeRec.inn1Data.allBalls;
+            if (firebaseSafeRec.inn2Data && firebaseSafeRec.inn2Data.allBalls) delete firebaseSafeRec.inn2Data.allBalls;
+            tasks.push(
+                database.ref('public_finished_matches').push(firebaseSafeRec).catch(function() {})
+            );
+        } catch (e) {}
+    }
+
+    // 3. Refresh Live Hub ONLY AFTER both remove & push complete!
+    Promise.all(tasks).finally(function() {
+        refreshPublicHubFeed();
+    });
 }
 
 function finishFullMatch() {
@@ -2524,14 +2681,11 @@ function finishFullMatch() {
         activeLeagueMatchMeta = null;
     }
 
-    if (database && liveBroadcastPrivacy !== 'offline') {
-        try {
-            if (liveBroadcastPrivacy === 'public') {
-                database.ref('public_finished_matches').push(record).then(function() { refreshPublicHubFeed(); });
-            }
-            if (hostRoomCode) { database.ref('live_rooms/' + hostRoomCode).remove(); database.ref('live_room_reactions/' + hostRoomCode).remove(); stopRoomReactionsListener(); }
-        } catch (e) {}
-    }
+    record = sanitizeMatchRecordForStorage(record);
+    matchHistory[0] = record;
+    var finishedRoomCode = hostRoomCode;
+    var finishedPrivacy = liveBroadcastPrivacy;
+    finalizePublicBroadcastMatch(record, finishedPrivacy, finishedRoomCode);
     saveAll(); playSFX('win'); triggerImpactEffect('win');
     speakCommentary(pickRandomCommentary('finish'));
     showPage('home'); openPostMatchSummaryModal(0);
@@ -2652,14 +2806,11 @@ function finishFFAMatch() {
     rec.mvp = computeMatchMVP(rec);
     matchHistory.unshift(rec); totalAllTimeMatches++;
     applyMatchCareerDelta(rec, 1);
-    if (database && liveBroadcastPrivacy !== 'offline') {
-        try {
-            if (liveBroadcastPrivacy === 'public') {
-                database.ref('public_finished_matches').push(rec).then(function() { refreshPublicHubFeed(); });
-            }
-            if (hostRoomCode) { database.ref('live_rooms/' + hostRoomCode).remove(); database.ref('live_room_reactions/' + hostRoomCode).remove(); stopRoomReactionsListener(); }
-        } catch (e) {}
-    }
+    rec = sanitizeMatchRecordForStorage(rec);
+    matchHistory[0] = rec;
+    var finishedFfaRoom = hostRoomCode;
+    var finishedFfaPrivacy = liveBroadcastPrivacy;
+    finalizePublicBroadcastMatch(rec, finishedFfaPrivacy, finishedFfaRoom);
     saveAll(); playSFX('win'); triggerImpactEffect('win');
     speakCommentary(pickRandomCommentary('finish'));
     document.getElementById('ffaPodiumDisplay').innerHTML = sorted.slice(0, 3).map(function(p, i) { return '<div class="stat-pill" style="margin-bottom:4px"><b>#' + (i + 1) + ' ' + p.name + '</b> — ' + p.runs + ' (' + p.balls + ')</div>'; }).join('');
@@ -5234,7 +5385,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v16.0';
+var APP_BUILD_VERSION = 'v16.1';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;

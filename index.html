@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16.0">
+<link rel="stylesheet" href="style.css?v=16.1">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -679,7 +679,7 @@
           <span style="font-size:8.5px;font-weight:900;color:var(--muted)">BACKGROUND BLUR</span>
           <span id="customWpBlurVal" class="badge dark" style="font-size:8px">0px</span>
         </div>
-        <input type="range" id="customWpBlurSlider" min="0" max="12" value="0" oninput="setCustomWpBlur(this.value)" style="width:100%;accent-color:var(--cyan);cursor:pointer">
+        <input type="range" id="customWpBlurSlider" min="0" max="16" value="0" oninput="setCustomWpBlur(this.value)" style="width:100%;accent-color:var(--cyan);cursor:pointer">
       </div>
     </div>
   </div>
@@ -690,7 +690,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v16.0</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v16.1</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -1048,6 +1048,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=16.0"></script>
+<script src="script.js?v=16.1"></script>
 </body>
 </html>

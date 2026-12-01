@@ -1327,18 +1327,17 @@ button, .btn, .adv-pick-card, .bento-quick-pill, .nav button, .fab-btn {
   touch-action: manipulation;
 }
 
-/* Crisp, native mobile full-quality wallpaper rendering (no Ken Burns zoom blur!) */
+/* Crisp, native mobile full-quality wallpaper rendering with working blur */
 .custom-bg-img {
-  inset: 0 !important;
+  inset: -18px !important;
   background-size: cover !important;
   background-position: center center !important;
-  filter: none !important;
+  opacity: var(--custom-wp-opacity, 0.32) !important;
+  filter: blur(var(--custom-wp-blur, 0px)) !important;
+  -webkit-filter: blur(var(--custom-wp-blur, 0px)) !important;
   animation: none !important;
-  will-change: opacity;
+  will-change: opacity, filter;
   transform: translateZ(0);
-}
-.custom-bg-img.active {
-  opacity: var(--anime-bg-opacity, 0.36) !important;
 }
 
 
@@ -1392,7 +1391,7 @@ body[data-custom-wp="true"] .ambient-bg {
    ========================================================================== */
 @media (min-width: 768px) {
   .custom-bg-img {
-    background-size: contain !important;
+    background-size: cover !important;
     background-position: center center !important;
     background-repeat: no-repeat !important;
   }
