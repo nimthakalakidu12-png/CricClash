@@ -20,13 +20,14 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13.0">
+<link rel="stylesheet" href="style.css?v=15.1">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
 </head>
 <body class="theme-oled">
 <canvas id="confettiCanvas"></canvas>
+<div id="liveReactionFloatLayer" class="reaction-float-layer" aria-hidden="true"></div>
 <div id="impactRippleOverlay"></div>
 <!-- CUSTOM GALLERY WALLPAPER LAYER (ZERO-LAG, NO VFX) -->
 <div id="customBgLayer" class="custom-bg-layer" aria-hidden="true">
@@ -65,6 +66,15 @@
     <div id="tvSpecLiveBody">
       <div class="glass" style="text-align:center;padding:30px">⏳ Connecting to Live Broadcast...</div>
     </div>
+  </div>
+  <!-- Floating Live Spectator Emoji Reactions Bar -->
+  <div id="specReactionDock" class="spec-reaction-dock" style="display:none">
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('🔥')" aria-label="Fire">🔥</button>
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('👏')" aria-label="Clap">👏</button>
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('🏏')" aria-label="Cricket">🏏</button>
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('😱')" aria-label="Shock">😱</button>
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('💥')" aria-label="Boom">💥</button>
+    <button type="button" class="spec-react-btn" onclick="sendSpectatorReaction('🎉')" aria-label="Celebrate">🎉</button>
   </div>
 </div>
 
@@ -239,7 +249,7 @@
       </div>
     </div>
 
-    <button class="btn gold" style="width:100%;padding:14px;font-size:12px;margin-top:10px" onclick="startSetupMatch()">⚔️ START CLASH →</button>
+    <button type="button" class="btn gold" style="width:100%;padding:14px;font-size:12px;margin-top:10px" onclick="startSetupMatch()">⚔️ START CLASH →</button>
   </div>
 
   <!-- Match Archive -->
@@ -643,7 +653,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v13.0</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v15.1</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -937,7 +947,7 @@
   </div>
 </div>
 
-<!-- GLOBAL MAINTENANCE MODE OVERLAY -->
+<!-- GLOBAL MAINTENANCE MODE OVERLAY (ZERO-FLICKER LOCK, AUTO-UNLOCKS LIVE) -->
 <div id="maintenanceOverlay" class="system-gate-overlay" style="display:none">
   <div class="system-gate-card">
     <div style="font-size:44px;margin-bottom:6px">🚧</div>
@@ -945,9 +955,30 @@
     <h2 id="maintOverlayTitle" style="margin:10px 0 6px;font-size:20px;font-family:'Space Grotesk',sans-serif;color:#fff">Scheduled Maintenance</h2>
     <p id="maintOverlayMsg" style="font-size:12px;color:#cbd5e1;line-height:1.5;margin:0 0 12px">CRIC CLASH is currently being upgraded. Please check back shortly!</p>
     <div id="maintOverlayEta" style="display:none;font-size:10px;font-weight:900;color:var(--gold);background:rgba(245,197,66,0.12);border:1px solid rgba(245,197,66,0.35);padding:6px 12px;border-radius:99px;margin-bottom:14px"></div>
-    <button class="btn gold uniform-btn" onclick="location.reload()">🔄 CHECK AGAIN</button>
+    <div class="maint-live-pill"><span class="live-dot" style="background:var(--gold);box-shadow:0 0 10px var(--gold)"></span> AUTO-UNLOCKS LIVE WHEN READY</div>
   </div>
 </div>
+<script>
+(function instantMaintLockGuard(){
+  try{
+    var raw = localStorage.getItem('cc_maint_cache');
+    if(!raw) return;
+    var m = JSON.parse(raw);
+    if(m && m.enabled){
+      var ov = document.getElementById('maintenanceOverlay');
+      if(ov){
+        var t = document.getElementById('maintOverlayTitle');
+        var msg = document.getElementById('maintOverlayMsg');
+        var eta = document.getElementById('maintOverlayEta');
+        if(t && m.title) t.textContent = m.title;
+        if(msg && m.message) msg.textContent = m.message;
+        if(eta && m.eta){ eta.textContent = '⏱️ ' + m.eta; eta.style.display = 'inline-block'; }
+        ov.style.display = 'flex';
+      }
+    }
+  }catch(e){}
+})();
+</script>
 
 <!-- GLOBAL FORCE / OPTIONAL UPDATE MODAL -->
 <div id="forceUpdateModal" class="modal" style="z-index:29000">
@@ -965,6 +996,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=13.0"></script>
+<script src="script.js?v=15.1"></script>
 </body>
 </html>

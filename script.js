@@ -1430,17 +1430,24 @@ function startSystemMaintenanceAndUpdateListeners() {
             var ov = document.getElementById('maintenanceOverlay');
             if (!ov) return;
             if (m && m.enabled) {
+                var titleTxt = m.title || 'Scheduled Maintenance';
+                var msgTxt = m.message || 'CRIC CLASH is currently being upgraded. Please check back shortly!';
+                var etaTxt = m.eta || '';
+                try {
+                    localStorage.setItem('cc_maint_cache', JSON.stringify({ enabled: true, title: titleTxt, message: msgTxt, eta: etaTxt }));
+                } catch (e) {}
                 var tEl = document.getElementById('maintOverlayTitle');
                 var msgEl = document.getElementById('maintOverlayMsg');
                 var etaEl = document.getElementById('maintOverlayEta');
-                if (tEl) tEl.textContent = m.title || 'Scheduled Maintenance';
-                if (msgEl) msgEl.textContent = m.message || 'CRIC CLASH is currently being upgraded. Please check back shortly!';
+                if (tEl) tEl.textContent = titleTxt;
+                if (msgEl) msgEl.textContent = msgTxt;
                 if (etaEl) {
-                    if (m.eta) { etaEl.textContent = '⏱️ ' + m.eta; etaEl.style.display = 'inline-block'; }
+                    if (etaTxt) { etaEl.textContent = '⏱️ ' + etaTxt; etaEl.style.display = 'inline-block'; }
                     else { etaEl.style.display = 'none'; }
                 }
                 ov.style.display = 'flex';
             } else {
+                try { localStorage.removeItem('cc_maint_cache'); } catch (e) {}
                 ov.style.display = 'none';
             }
         });
@@ -1992,8 +1999,11 @@ function selectPreMatchBroadcastMode(privacy) {
     if (privacy !== 'offline') {
         hostRoomCode = String(Math.floor(1000 + Math.random() * 9000));
         localStorage.setItem('cric_host_room', hostRoomCode);
-        startHostingRoom(true);
+    } else {
+        hostRoomCode = null;
+        localStorage.removeItem('cric_host_room');
     }
+
     if (matchMode === '1v1') initMatchEngine(teamA, teamB, 0, -1, 0);
     else if (matchMode === 'team') openTeamOpenersModal(teamA, teamB);
     else if (matchMode === 'ffa') { ffaTurnNumber = 0; openFFAPickModal(); }
@@ -2075,9 +2085,12 @@ function initMatchEngine(batSq, bowlSq, strikerIdx, nonStrikerIdx, bowlerIdx) {
     battingTeam = batSq; bowlingTeam = bowlSq; cur = strikerIdx; nonStriker = nonStrikerIdx; curBowler = bowlerIdx;
     currOver = []; allBalls = []; overByOver = []; overWickets = []; fowList = []; partnershipRuns = 0; partnershipBalls = 0;
     innings1 = null; isSecondInnings = false; targetToWin = 0; isFreeHit = false; wicketsDown = 0; overRuns = 0; overWktsCount = 0; widesCount = 0; noBallsCount = 0; undoStack = []; matchActive = true; activePausedMatchId = null;
-    showPage('match'); updateMatchUI();
+    showPage('match');
+    updateMatchUI();
     autoSaveBallByBallState();
-    if (liveBroadcastPrivacy !== 'offline') pushLiveRoomUpdate(false);
+    if (liveBroadcastPrivacy !== 'offline') {
+        startHostingRoom(true);
+    }
     speakCommentary(pickRandomCommentary('start'));
 }
 
@@ -2461,6 +2474,7 @@ function finishFullMatch() {
     }
     matchActive = false;
     if (voiceScoringActive) stopVoiceScoringCleanly();
+    if (activePausedMatchId) { pausedMatches = pausedMatches.filter(function(x) { return x.id !== activePausedMatchId; }); activePausedMatchId = null; }
     clearActiveMatchAutoSave();
     var winner = 'Match Tied', marginText = 'Scores Level';
     if (inn2Runs >= targetToWin) {
@@ -2502,7 +2516,7 @@ function finishFullMatch() {
             if (liveBroadcastPrivacy === 'public') {
                 database.ref('public_finished_matches').push(record).then(function() { refreshPublicHubFeed(); });
             }
-            if (hostRoomCode) database.ref('live_rooms/' + hostRoomCode).remove();
+            if (hostRoomCode) { database.ref('live_rooms/' + hostRoomCode).remove(); database.ref('live_room_reactions/' + hostRoomCode).remove(); stopRoomReactionsListener(); }
         } catch (e) {}
     }
     saveAll(); playSFX('win'); triggerImpactEffect('win');
@@ -2615,6 +2629,7 @@ function finishFFAMatch() {
 
     matchActive = false;
     if (voiceScoringActive) stopVoiceScoringCleanly();
+    if (activePausedMatchId) { pausedMatches = pausedMatches.filter(function(x) { return x.id !== activePausedMatchId; }); activePausedMatchId = null; }
     clearActiveMatchAutoSave();
     var winner = sorted[0] ? sorted[0].name + (isSuperOver ? ' Won FFA Super Over' : ' Won (Solo FFA)') : 'Completed';
     var ffaRecId = 'm_' + Date.now();
@@ -2628,7 +2643,7 @@ function finishFFAMatch() {
             if (liveBroadcastPrivacy === 'public') {
                 database.ref('public_finished_matches').push(rec).then(function() { refreshPublicHubFeed(); });
             }
-            if (hostRoomCode) database.ref('live_rooms/' + hostRoomCode).remove();
+            if (hostRoomCode) { database.ref('live_rooms/' + hostRoomCode).remove(); database.ref('live_room_reactions/' + hostRoomCode).remove(); stopRoomReactionsListener(); }
         } catch (e) {}
     }
     saveAll(); playSFX('win'); triggerImpactEffect('win');
@@ -3191,10 +3206,11 @@ function closeScorecard() { document.getElementById('scorecardModal').classList.
 function confirmAbandonMatch() {
     openCustomConfirm('🗑️', 'ABORT MATCH?', 'Abort current live match and remove it from Live Hub?', 'ABORT MATCH', function() {
         matchActive = false;
+        if (voiceScoringActive) stopVoiceScoringCleanly();
         activeLeagueMatchMeta = null;
         clearActiveMatchAutoSave();
         if (database && hostRoomCode) {
-            try { database.ref('live_rooms/' + hostRoomCode).remove(); } catch (e) {}
+            try { database.ref('live_rooms/' + hostRoomCode).remove(); database.ref('live_room_reactions/' + hostRoomCode).remove(); stopRoomReactionsListener(); } catch (e) {}
         }
         if (activePausedMatchId) {
             pausedMatches = pausedMatches.filter(function(x) { return x.id !== activePausedMatchId; });
@@ -3221,159 +3237,7 @@ function scrollLeaderTabs(delta) {
 }
 
 (function bindLeaderTabsWheelScroll() {
-    
-/* ==========================================================================
-   CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v13.0)
-   - Never deletes localStorage (Players, History, Leagues, Wallpaper 100% Safe)
-   - Auto-detects new GitHub Pages deployments via updateViaCache: 'none'
-   - Auto-reloads cleanly when idle (defers reload if a live match is in progress)
-   ========================================================================== */
-var APP_BUILD_VERSION = 'v13.0';
-var swRegistrationRef = null;
-var swReloadInProgress = false;
-var pendingAppUpdateReload = false;
-
-function cleanCacheBustParamFromUrl() {
-    try {
-        var url = new URL(window.location.href);
-        if (url.searchParams.has('upd')) {
-            url.searchParams.delete('upd');
-            window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
-        }
-    } catch (e) {}
-}
-
-function forceFreshAppReload(toastMsg) {
-    if (swReloadInProgress) return;
-    swReloadInProgress = true;
-    if (toastMsg) showToast(toastMsg);
-
-    // Save current app data safely before reloading (NEVER clears localStorage!)
-    try { saveAll(true); } catch (e) {}
-    if (matchActive) {
-        try { autoSaveBallByBallState(); } catch (e) {}
-    }
-
-    var tasks = [];
-    if ('caches' in window) {
-        tasks.push(
-            caches.keys().then(function(names) {
-                return Promise.all(names.map(function(n) { return caches.delete(n); }));
-            }).catch(function() {})
-        );
-    }
-    if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
-        tasks.push(
-            navigator.serviceWorker.getRegistrations().then(function(regs) {
-                return Promise.all(regs.map(function(reg) {
-                    return reg.update().catch(function() {});
-                }));
-            }).catch(function() {})
-        );
-    }
-
-    Promise.all(tasks).finally(function() {
-        try { sessionStorage.setItem('cc_last_sw_reload', String(Date.now())); } catch (e) {}
-        var url = new URL(window.location.href);
-        url.searchParams.set('upd', String(Date.now()));
-        window.location.replace(url.toString());
-    });
-}
-
-function triggerDeferredUpdateIfReady() {
-    if (pendingAppUpdateReload && !matchActive) {
-        pendingAppUpdateReload = false;
-        forceFreshAppReload('✨ Applying downloaded update...');
-    }
-}
-
-function initAutoUpdateManager() {
-    cleanCacheBustParamFromUrl();
-    var verBadge = document.getElementById('appVersionBadge');
-    if (verBadge) verBadge.textContent = APP_BUILD_VERSION;
-
-    if (!('serviceWorker' in navigator)) return;
-
-    navigator.serviceWorker.addEventListener('controllerchange', function() {
-        if (swReloadInProgress) return;
-        // Loop protection: don't reload more than once within 10 seconds
-        var lastReload = 0;
-        try { lastReload = parseInt(sessionStorage.getItem('cc_last_sw_reload') || '0', 10) || 0; } catch (e) {}
-        if (Date.now() - lastReload < 10000) return;
-
-        if (matchActive) {
-            pendingAppUpdateReload = true;
-            showToast('✨ Update ready! Will auto-apply after match.');
-        } else {
-            forceFreshAppReload('✨ New update installed! Refreshing...');
-        }
-    });
-
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
-        swRegistrationRef = reg;
-
-        function activateWaitingWorker(worker) {
-            if (!worker) return;
-            try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
-        }
-
-        if (reg.waiting) {
-            activateWaitingWorker(reg.waiting);
-        }
-
-        reg.addEventListener('updatefound', function() {
-            var newWorker = reg.installing;
-            if (!newWorker) return;
-            newWorker.addEventListener('statechange', function() {
-                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                    activateWaitingWorker(newWorker);
-                }
-            });
-        });
-
-        // Check immediately on boot
-        reg.update().catch(function() {});
-
-        // Check whenever user brings app back to foreground or reconnects
-        document.addEventListener('visibilitychange', function() {
-            if (document.visibilityState === 'visible' && swRegistrationRef) {
-                swRegistrationRef.update().catch(function() {});
-                triggerDeferredUpdateIfReady();
-            }
-        });
-        window.addEventListener('online', function() {
-            if (swRegistrationRef) swRegistrationRef.update().catch(function() {});
-        });
-
-        // Periodic background check every 10 minutes
-        setInterval(function() {
-            if (swRegistrationRef && navigator.onLine) {
-                swRegistrationRef.update().catch(function() {});
-            }
-        }, 10 * 60 * 1000);
-    }).catch(function() {});
-}
-
-function checkForAppUpdateManual() {
-    if (!navigator.onLine) return showToast('📴 Connect to internet to check for updates');
-    showToast('🔄 Checking for latest update...');
-    if ('serviceWorker' in navigator && swRegistrationRef) {
-        swRegistrationRef.update().then(function() {
-            if (swRegistrationRef.waiting) {
-                swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
-                setTimeout(function() { forceFreshAppReload('✨ Applying latest update...'); }, 350);
-            } else {
-                forceFreshAppReload('🔄 Refreshing latest version (data safe)...');
-            }
-        }).catch(function() {
-            forceFreshAppReload('🔄 Refreshing latest version...');
-        });
-    } else {
-        forceFreshAppReload('🔄 Refreshing latest version...');
-    }
-}
-
-window.addEventListener('DOMContentLoaded', function() {
+    window.addEventListener('DOMContentLoaded', function() {
         var bar = document.getElementById('leaderStatTabs');
         if (!bar) return;
         bar.addEventListener('wheel', function(e) {
@@ -3631,11 +3495,19 @@ function ensureLeagueStructure(lg) {
         lg.fixtures = [];
         var pList = lg.players || [];
         if (lg.type === 'knockout') {
-            for (var i = 0; i < pList.length - 1; i += 2) {
-                lg.fixtures.push({ id: 'fx_' + i, p1: pList[i], p2: pList[i + 1], played: false, winner: '', scoreSummary: '', stage: 'Knockout' });
-            }
-            if (pList.length % 2 === 1 && pList.length >= 3) {
-                lg.fixtures.push({ id: 'fx_bye', p1: pList[pList.length - 1], p2: pList[0], played: false, winner: '', scoreSummary: '', stage: 'Playoff' });
+            if (pList.length === 4) {
+                lg.fixtures.push({ id: 'fx_sf1', p1: pList[0], p2: pList[1], played: false, winner: '', scoreSummary: '', stage: 'SF1' });
+                lg.fixtures.push({ id: 'fx_sf2', p1: pList[2], p2: pList[3], played: false, winner: '', scoreSummary: '', stage: 'SF2' });
+            } else if (pList.length === 3) {
+                lg.fixtures.push({ id: 'fx_sf1', p1: pList[0], p2: pList[1], played: false, winner: '', scoreSummary: '', stage: 'SF1' });
+                lg.byeFinalist = pList[2];
+            } else {
+                for (var i = 0; i < pList.length - 1; i += 2) {
+                    lg.fixtures.push({ id: 'fx_ko_' + i, p1: pList[i], p2: pList[i + 1], played: false, winner: '', scoreSummary: '', stage: 'Knockout' });
+                }
+                if (pList.length % 2 === 1 && pList.length >= 5) {
+                    lg.byeFinalist = pList[pList.length - 1];
+                }
             }
         } else {
             var fIdx = 0;
@@ -3646,6 +3518,14 @@ function ensureLeagueStructure(lg) {
             }
         }
     }
+}
+
+function getCleanFixtureWinnerName(fx) {
+    if (!fx || !fx.played || !fx.winner) return '';
+    var w = fx.winner.replace(' Won Super Over', '').replace(' Won', '').trim();
+    if (fx.p1 && w.toLowerCase().includes(fx.p1.toLowerCase())) return fx.p1;
+    if (fx.p2 && w.toLowerCase().includes(fx.p2.toLowerCase())) return fx.p2;
+    return w;
 }
 
 var draftLeagueTeams = [];
@@ -3953,22 +3833,115 @@ function recordLeagueFixtureResult(leagueId, fixtureId, rec) {
     });
 
     if (fx.stage === 'FINAL') {
-        lg.champion = rec.winner.replace(' Won Super Over', '').replace(' Won', '');
-    } else {
-        var unplayedGroup = lg.fixtures.filter(function(f) { return !f.played; });
-        var hasFinal = lg.fixtures.some(function(f) { return f.stage === 'FINAL'; });
-        if (unplayedGroup.length === 0 && !hasFinal) {
-            var ranked = Object.keys(lg.standings).sort(function(a, b) {
-                if (lg.standings[b].pts !== lg.standings[a].pts) return lg.standings[b].pts - lg.standings[a].pts;
-                return lg.standings[b].nrr - lg.standings[a].nrr;
-            });
-            if (ranked.length >= 2) {
-                lg.fixtures.push({ id: 'fx_final_' + Date.now(), p1: ranked[0], p2: ranked[1], played: false, winner: '', scoreSummary: '', stage: 'FINAL' });
-                showToast('🔥 GRAND FINAL UNLOCKED: ' + ranked[0] + ' vs ' + ranked[1] + '!');
+        lg.champion = getCleanFixtureWinnerName(fx);
+        saveAll();
+        return;
+    }
+
+    var unplayed = lg.fixtures.filter(function(f) { return !f.played; });
+    var hasSF = lg.fixtures.some(function(f) { return f.stage === 'SF1' || f.stage === 'SF2'; });
+    var hasFinal = lg.fixtures.some(function(f) { return f.stage === 'FINAL'; });
+
+    if (unplayed.length === 0 && !hasFinal) {
+        var ranked = Object.keys(lg.standings).sort(function(a, b) {
+            if (lg.standings[b].pts !== lg.standings[a].pts) return lg.standings[b].pts - lg.standings[a].pts;
+            return lg.standings[b].nrr - lg.standings[a].nrr;
+        });
+
+        // Case A: Semi-Finals already played -> Advance winners to GRAND FINAL
+        if (hasSF) {
+            var sf1 = lg.fixtures.find(function(f) { return f.stage === 'SF1'; });
+            var sf2 = lg.fixtures.find(function(f) { return f.stage === 'SF2'; });
+            var f1 = getCleanFixtureWinnerName(sf1);
+            var f2 = sf2 ? getCleanFixtureWinnerName(sf2) : (lg.byeFinalist || ranked.find(function(n) { return n !== f1; }) || '');
+            if (f1 && f2 && f1 !== f2) {
+                lg.fixtures.push({ id: 'fx_final_' + Date.now(), p1: f1, p2: f2, played: false, winner: '', scoreSummary: '', stage: 'FINAL' });
+                showToast('🔥 GRAND FINAL UNLOCKED: ' + f1 + ' vs ' + f2 + '!');
             }
+        }
+        // Case B: Group or Opening Knockout finished with 4+ players -> Unlock SEMI-FINAL 1 & SEMI-FINAL 2
+        else if (ranked.length >= 4) {
+            if (lg.type === 'knockout') {
+                var koWinners = lg.fixtures.filter(function(f) { return f.stage === 'Knockout' && f.played; }).map(getCleanFixtureWinnerName).filter(Boolean);
+                if (lg.byeFinalist && !koWinners.includes(lg.byeFinalist)) koWinners.push(lg.byeFinalist);
+                var sfPool = koWinners.length >= 4 ? koWinners.slice(0, 4) : ranked.slice(0, 4);
+                lg.fixtures.push({ id: 'fx_sf1_' + Date.now(), p1: sfPool[0], p2: sfPool[3], played: false, winner: '', scoreSummary: '', stage: 'SF1' });
+                lg.fixtures.push({ id: 'fx_sf2_' + (Date.now() + 1), p1: sfPool[1], p2: sfPool[2], played: false, winner: '', scoreSummary: '', stage: 'SF2' });
+                showToast('🔥 KNOCKOUT SEMI-FINALS UNLOCKED!');
+            } else {
+                lg.fixtures.push({ id: 'fx_sf1_' + Date.now(), p1: ranked[0], p2: ranked[3], played: false, winner: '', scoreSummary: '', stage: 'SF1' });
+                lg.fixtures.push({ id: 'fx_sf2_' + (Date.now() + 1), p1: ranked[1], p2: ranked[2], played: false, winner: '', scoreSummary: '', stage: 'SF2' });
+                showToast('🔥 SEMI-FINALS UNLOCKED: #1 vs #4 & #2 vs #3!');
+            }
+        }
+        // Case C: 3-team tournament -> Top 2 go to GRAND FINAL
+        else if (ranked.length >= 2) {
+            lg.fixtures.push({ id: 'fx_final_' + Date.now(), p1: ranked[0], p2: ranked[1], played: false, winner: '', scoreSummary: '', stage: 'FINAL' });
+            showToast('🔥 GRAND FINAL UNLOCKED: ' + ranked[0] + ' vs ' + ranked[1] + '!');
         }
     }
     saveAll();
+}
+
+var leagueViewModes = {};
+function setLeagueViewMode(lgId, mode) {
+    leagueViewModes[lgId] = mode;
+    renderLeagues();
+}
+
+function buildLeagueBracketTreeHTML(lg, rankedNames) {
+    var sf1 = (lg.fixtures || []).find(function(f) { return f.stage === 'SF1'; });
+    var sf2 = (lg.fixtures || []).find(function(f) { return f.stage === 'SF2'; });
+    var fin = (lg.fixtures || []).find(function(f) { return f.stage === 'FINAL'; });
+
+    function renderNode(fx, title, fallbackP1, fallbackP2, isFinal) {
+        var n1 = fx ? fx.p1 : (fallbackP1 || 'TBD');
+        var n2 = fx ? fx.p2 : (fallbackP2 || 'TBD');
+        var winName = fx && fx.played ? getCleanFixtureWinnerName(fx) : '';
+        var w1 = Boolean(winName && winName === n1);
+        var w2 = Boolean(winName && winName === n2);
+        var footHtml = '';
+        if (fx && !fx.played) {
+            footHtml = '<div class="bracket-node-foot"><span>' + title + '</span><button class="btn gold" style="padding:3px 7px;font-size:7.5px;border-radius:8px" onclick="playLeagueFixture(\'' + lg.id + '\',\'' + fx.id + '\')">▶ PLAY</button></div>';
+        } else if (fx && fx.played) {
+            footHtml = '<div class="bracket-node-foot"><span style="color:#00e676;font-weight:900">✓ ' + winName + '</span><span>' + title + '</span></div>';
+        } else {
+            footHtml = '<div class="bracket-node-foot"><span>' + title + '</span><span>LOCKED</span></div>';
+        }
+        return '<div class="bracket-node ' + (isFinal ? 'final-node' : '') + '">' +
+            '<div class="bracket-slot ' + (w1 ? 'is-winner' : '') + '"><span class="bracket-slot-name">' + (w1 ? '👑 ' : '') + n1 + '</span>' + (w1 ? '<span class="bracket-slot-tag">WIN</span>' : '') + '</div>' +
+            '<div class="bracket-slot ' + (w2 ? 'is-winner' : '') + '"><span class="bracket-slot-name">' + (w2 ? '👑 ' : '') + n2 + '</span>' + (w2 ? '<span class="bracket-slot-tag">WIN</span>' : '') + '</div>' +
+            footHtml + '</div>';
+    }
+
+    var is3Team = (lg.players || []).length === 3;
+    var sf1P1 = sf1 ? sf1.p1 : (rankedNames[0] ? ('#1 ' + rankedNames[0]) : 'Seed #1');
+    var sf1P2 = sf1 ? sf1.p2 : (is3Team ? (rankedNames[1] ? '#2 ' + rankedNames[1] : 'Seed #2') : (rankedNames[3] ? '#4 ' + rankedNames[3] : 'Seed #4'));
+    var sf2P1 = sf2 ? sf2.p1 : (is3Team ? (lg.byeFinalist || rankedNames[2] || 'Direct Seed') : (rankedNames[1] ? '#2 ' + rankedNames[1] : 'Seed #2'));
+    var sf2P2 = sf2 ? sf2.p2 : (is3Team ? 'BYE TO FINAL' : (rankedNames[2] ? '#3 ' + rankedNames[2] : 'Seed #3'));
+
+    var finP1 = fin ? fin.p1 : (sf1 && sf1.played ? getCleanFixtureWinnerName(sf1) : 'Winner SF 1');
+    var finP2 = fin ? fin.p2 : (sf2 && sf2.played ? getCleanFixtureWinnerName(sf2) : (is3Team ? (lg.byeFinalist || 'Direct Finalist') : 'Winner SF 2'));
+
+    var champPill = lg.champion
+        ? '<div class="bracket-champ-pill">🏆 CHAMPION: ' + lg.champion.toUpperCase() + '</div>'
+        : '<div class="bracket-champ-pill" style="opacity:0.65;border-style:dashed">🏆 CHAMPION TBD</div>';
+
+    return '<div class="bracket-view-shell">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+        '<span style="font-size:8px;font-weight:900;color:var(--gold);letter-spacing:0.8px">🌿 KNOCKOUT PLAYOFF BRACKET</span>' +
+        '<span style="font-size:7.5px;color:var(--muted)">SF1 &amp; SF2 → GRAND FINAL</span></div>' +
+        '<div class="bracket-tree-grid">' +
+            '<div class="bracket-col-sf">' +
+                '<div><div class="bracket-stage-hdr">SEMI-FINAL 1</div>' + renderNode(sf1, 'SF 1', sf1P1, sf1P2, false) + '</div>' +
+                '<div><div class="bracket-stage-hdr">' + (is3Team && !sf2 ? 'DIRECT FINALIST' : 'SEMI-FINAL 2') + '</div>' + renderNode(sf2, is3Team && !sf2 ? 'BYE' : 'SF 2', sf2P1, sf2P2, false) + '</div>' +
+            '</div>' +
+            '<div class="bracket-connectors"></div>' +
+            '<div class="bracket-col-final">' +
+                '<div><div class="bracket-stage-hdr" style="color:#00e676">🏆 GRAND FINAL</div>' + renderNode(fin, 'FINAL', finP1, finP2, true) + '</div>' +
+                champPill +
+            '</div>' +
+        '</div></div>';
 }
 
 function renderLeagues() {
@@ -4065,15 +4038,26 @@ function renderLeagues() {
         }
         var champBanner = lg.champion ? ('<div style="background:linear-gradient(135deg,rgba(245,197,66,0.25),rgba(0,230,118,0.2));border:1.5px solid var(--gold);padding:8px;border-radius:12px;text-align:center;margin-bottom:6px;font-weight:900;color:var(--gold)">👑 CHAMPION: ' + lg.champion.toUpperCase() + ' 🏆</div>' + awardsHtml) : '';
 
-        return '<div class="glass" style="padding:12px;margin-bottom:10px;border:1.5px solid ' + (isTeamLg ? 'var(--cyan)' : 'var(--gold)') + '">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-            '<div><div style="font-size:13px;font-weight:900;color:' + (isTeamLg ? 'var(--cyan)' : 'var(--gold)') + '">' + (isTeamLg ? '🛡️ ' : '🏆 ') + lg.name + '</div><div style="font-size:8px;color:var(--muted)">' + lg.players.length + (isTeamLg ? ' Teams' : ' Players') + ' • ' + lg.overs + ' Overs • Auto NRR Table</div></div>' +
-            '<button class="btn red" style="padding:4px 8px;font-size:8px" onclick="deleteLeagueByIdx(' + idx + ')">🗑️</button></div>' +
-            champBanner +
+        var activeLgView = leagueViewModes[lg.id] || (lg.type === 'knockout' ? 'bracket' : 'table');
+        var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
+            '<button type="button" class="btn light ' + (activeLgView === 'table' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'table\')">📊 TABLE &amp; FIXTURES</button>' +
+            '<button type="button" class="btn light ' + (activeLgView === 'bracket' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'bracket\')">🌿 BRACKET TREE</button></div>';
+
+        var tableViewBody =
             '<div style="font-size:9px;font-weight:900;color:var(--cyan);margin-bottom:4px">📊 POINTS TABLE (WITH NRR)</div>' +
             '<table class="pro-score-table" style="margin-bottom:10px"><thead><tr><th>' + (isTeamLg ? 'TEAM' : 'PLAYER') + '</th><th>P</th><th>W</th><th>L</th><th>NRR</th><th>PTS</th></tr></thead><tbody>' + tableRows + '</tbody></table>' +
             '<div style="font-size:9px;font-weight:900;color:var(--gold);margin-bottom:5px">⚔️ TOURNAMENT FIXTURES</div>' +
-            '<div style="max-height:195px;overflow-y:auto">' + fixturesHtml + '</div></div>';
+            '<div style="max-height:195px;overflow-y:auto">' + fixturesHtml + '</div>';
+
+        var bracketViewBody = buildLeagueBracketTreeHTML(lg, rankedNames) +
+            '<div style="font-size:8.5px;font-weight:900;color:var(--muted);margin:8px 0 4px">ALL FIXTURES</div>' +
+            '<div style="max-height:140px;overflow-y:auto">' + fixturesHtml + '</div>';
+
+        return '<div class="glass" style="padding:12px;margin-bottom:10px;border:1.5px solid ' + (isTeamLg ? 'var(--cyan)' : 'var(--gold)') + '">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<div><div style="font-size:13px;font-weight:900;color:' + (isTeamLg ? 'var(--cyan)' : 'var(--gold)') + '">' + (isTeamLg ? '🛡️ ' : '🏆 ') + lg.name + '</div><div style="font-size:8px;color:var(--muted)">' + lg.players.length + (isTeamLg ? ' Teams' : ' Players') + ' • ' + lg.overs + ' Overs • ' + (lg.type === 'knockout' ? 'Knockout Bracket' : 'League + Playoffs') + '</div></div>' +
+            '<button class="btn red" style="padding:4px 8px;font-size:8px" onclick="deleteLeagueByIdx(' + idx + ')">🗑️</button></div>' +
+            champBanner + viewToggleBar + (activeLgView === 'bracket' ? bracketViewBody : tableViewBody) + '</div>';
     }).join('');
 }
 
@@ -4423,11 +4407,12 @@ function startHostingRoom(silent) {
     localStorage.setItem('cric_host_room', hostRoomCode);
     syncSpectatorHostPanelUI();
     pushLiveRoomUpdate(false);
+    startRoomReactionsListener(hostRoomCode);
     if (!silent) showToast('📡 Room #' + hostRoomCode + ' Ready!');
 }
 
 function pushLiveRoomUpdate(isPaused) {
-    if (!database || !hostRoomCode || liveBroadcastPrivacy === 'offline') return;
+    if (!database || !hostRoomCode || liveBroadcastPrivacy === 'offline' || (!matchActive && !isPaused)) return;
     if (!teamAName || !teamBName || teamAName === 'undefined') return;
     var totalRuns = getTotalRuns(), legalBalls = getLegalBallsCount();
     var crr = legalBalls > 0 ? ((totalRuns / legalBalls) * 6).toFixed(2) : '0.00';
@@ -4491,9 +4476,13 @@ function openFullSpectatorScreen(code, strictMode) {
     code = (code || '').trim().replace('#', '');
     if (!code) return showToast('⚠️ Invalid Room Code');
     isStrictSpectatorLinkMode = !!strictMode;
+    activeSpectatorRoomCode = code;
     document.getElementById('tvSpecRoomCode').textContent = 'ROOM #' + code;
     document.getElementById('fullSpectatorBroadcastScreen').style.display = 'block';
+    var dock = document.getElementById('specReactionDock');
+    if (dock) dock.style.display = 'flex';
     closeSpectatorHub();
+    startRoomReactionsListener(code);
     if (!database) return;
     if (fullSpectatorRoomRef) fullSpectatorRoomRef.off();
     fullSpectatorRoomRef = database.ref('live_rooms/' + code);
@@ -4529,7 +4518,12 @@ function openFullSpectatorScreen(code, strictMode) {
 function closeFullSpectatorScreen() {
     if (isStrictSpectatorLinkMode) return showToast('🔒 Spectator Mode Active');
     document.getElementById('fullSpectatorBroadcastScreen').style.display = 'none';
+    var dock = document.getElementById('specReactionDock');
+    if (dock) dock.style.display = 'none';
     if (fullSpectatorRoomRef) fullSpectatorRoomRef.off();
+    activeSpectatorRoomCode = '';
+    if (!matchActive || liveBroadcastPrivacy === 'offline') stopRoomReactionsListener();
+    else if (hostRoomCode) startRoomReactionsListener(hostRoomCode);
 }
 function toggleSpecAudio() { specAudioEnabled = !specAudioEnabled; document.getElementById('tvSpecAudioBtn').textContent = specAudioEnabled ? '🔊 AUDIO' : '🔇 MUTE'; }
 
@@ -5212,6 +5206,213 @@ function startCricClashAdminMonitor() {
         auth.onAuthStateChanged(function() {
             syncPresenceToAdmin();
         });
+    }
+}
+
+
+/* ==========================================================================
+   CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
+   ========================================================================== */
+var APP_BUILD_VERSION = 'v15.1';
+var swRegistrationRef = null;
+var swReloadInProgress = false;
+var pendingAppUpdateReload = false;
+
+function cleanCacheBustParamFromUrl() {
+    try {
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('upd')) {
+            url.searchParams.delete('upd');
+            window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
+        }
+    } catch (e) {}
+}
+
+function forceFreshAppReload(toastMsg) {
+    if (swReloadInProgress) return;
+    swReloadInProgress = true;
+    if (toastMsg) showToast(toastMsg);
+
+    try { saveAll(true); } catch (e) {}
+    if (matchActive) {
+        try { autoSaveBallByBallState(); } catch (e) {}
+    }
+
+    var tasks = [];
+    if ('caches' in window) {
+        tasks.push(
+            caches.keys().then(function(names) {
+                return Promise.all(names.map(function(n) { return caches.delete(n); }));
+            }).catch(function() {})
+        );
+    }
+    if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+        tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                return Promise.all(regs.map(function(reg) {
+                    return reg.update().catch(function() {});
+                }));
+            }).catch(function() {})
+        );
+    }
+
+    Promise.all(tasks).finally(function() {
+        try { sessionStorage.setItem('cc_last_sw_reload', String(Date.now())); } catch (e) {}
+        var url = new URL(window.location.href);
+        url.searchParams.set('upd', String(Date.now()));
+        window.location.replace(url.toString());
+    });
+}
+
+function triggerDeferredUpdateIfReady() {
+    if (pendingAppUpdateReload && !matchActive) {
+        pendingAppUpdateReload = false;
+        forceFreshAppReload('✨ Applying downloaded update...');
+    }
+}
+
+function initAutoUpdateManager() {
+    cleanCacheBustParamFromUrl();
+    var verBadge = document.getElementById('appVersionBadge');
+    if (verBadge) verBadge.textContent = APP_BUILD_VERSION;
+
+    if (!('serviceWorker' in navigator)) return;
+
+    navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (swReloadInProgress) return;
+        var lastReload = 0;
+        try { lastReload = parseInt(sessionStorage.getItem('cc_last_sw_reload') || '0', 10) || 0; } catch (e) {}
+        if (Date.now() - lastReload < 10000) return;
+
+        if (matchActive) {
+            pendingAppUpdateReload = true;
+            showToast('✨ Update ready! Will auto-apply after match.');
+        } else {
+            forceFreshAppReload('✨ New update installed! Refreshing...');
+        }
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
+        swRegistrationRef = reg;
+
+        function activateWaitingWorker(worker) {
+            if (!worker) return;
+            try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        }
+
+        if (reg.waiting) activateWaitingWorker(reg.waiting);
+
+        reg.addEventListener('updatefound', function() {
+            var newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', function() {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    activateWaitingWorker(newWorker);
+                }
+            });
+        });
+
+        reg.update().catch(function() {});
+
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'visible' && swRegistrationRef) {
+                swRegistrationRef.update().catch(function() {});
+                triggerDeferredUpdateIfReady();
+            }
+        });
+        window.addEventListener('online', function() {
+            if (swRegistrationRef) swRegistrationRef.update().catch(function() {});
+        });
+
+        setInterval(function() {
+            if (swRegistrationRef && navigator.onLine) {
+                swRegistrationRef.update().catch(function() {});
+            }
+        }, 10 * 60 * 1000);
+    }).catch(function() {});
+}
+
+function checkForAppUpdateManual() {
+    if (!navigator.onLine) return showToast('📴 Connect to internet to check for updates');
+    showToast('🔄 Checking for latest update...');
+    if ('serviceWorker' in navigator && swRegistrationRef) {
+        swRegistrationRef.update().then(function() {
+            if (swRegistrationRef.waiting) {
+                swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+                setTimeout(function() { forceFreshAppReload('✨ Applying latest update...'); }, 350);
+            } else {
+                forceFreshAppReload('🔄 Refreshing latest version (data safe)...');
+            }
+        }).catch(function() {
+            forceFreshAppReload('🔄 Refreshing latest version...');
+        });
+    } else {
+        forceFreshAppReload('🔄 Refreshing latest version...');
+    }
+}
+
+/* ==========================================================================
+   LIVE SPECTATOR EMOJI REACTIONS ENGINE (FIREBASE REAL-TIME SYNC)
+   ========================================================================== */
+var activeSpectatorRoomCode = '';
+var activeReactionsRef = null;
+var reactionsListenStartMs = 0;
+var lastReactionSendMs = 0;
+
+function spawnFloatingReactionEmoji(emoji) {
+    var layer = document.getElementById('liveReactionFloatLayer');
+    if (!layer || !emoji) return;
+    var el = document.createElement('div');
+    el.className = 'floating-reaction-emoji';
+    el.textContent = emoji;
+    var leftPct = 14 + Math.random() * 72;
+    el.style.left = leftPct.toFixed(1) + '%';
+    el.style.setProperty('--drift-mid', Math.round((Math.random() - 0.5) * 34) + 'px');
+    el.style.setProperty('--drift-end', Math.round((Math.random() - 0.5) * 62) + 'px');
+    el.style.setProperty('--drift-top', Math.round((Math.random() - 0.5) * 48) + 'px');
+    el.style.fontSize = (24 + Math.floor(Math.random() * 12)) + 'px';
+    layer.appendChild(el);
+    setTimeout(function() {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }, 2400);
+}
+
+function stopRoomReactionsListener() {
+    if (activeReactionsRef) {
+        try { activeReactionsRef.off(); } catch (e) {}
+        activeReactionsRef = null;
+    }
+}
+
+function startRoomReactionsListener(code) {
+    if (!database || !code) return;
+    stopRoomReactionsListener();
+    reactionsListenStartMs = Date.now() - 800;
+    activeReactionsRef = database.ref('live_room_reactions/' + code).limitToLast(12);
+    activeReactionsRef.on('child_added', function(snap) {
+        var r = snap.val();
+        if (!r || !r.emoji) return;
+        if (r.ts && r.ts < reactionsListenStartMs) return;
+        if (r.sender && r.sender === getCurrentMatchOwnerUid() && (Date.now() - (r.ts || 0)) < 1200) return;
+        spawnFloatingReactionEmoji(r.emoji);
+    });
+}
+
+function sendSpectatorReaction(emoji) {
+    var now = Date.now();
+    if (now - lastReactionSendMs < 220) return;
+    lastReactionSendMs = now;
+    spawnFloatingReactionEmoji(emoji);
+    if (specAudioEnabled && settings.sfx) playSFX('dot');
+    var code = activeSpectatorRoomCode || hostRoomCode;
+    if (database && code) {
+        try {
+            database.ref('live_room_reactions/' + code).push({
+                emoji: emoji,
+                ts: now,
+                sender: getCurrentMatchOwnerUid()
+            });
+        } catch (e) {}
     }
 }
 
