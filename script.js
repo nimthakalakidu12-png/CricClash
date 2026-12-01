@@ -1047,7 +1047,7 @@ function showPage(pageId) {
         if (floatingHud) floatingHud.style.display = 'none';
     }
 
-    if (pageId === 'home') refreshHomeUI();
+    if (pageId === 'home') { refreshHomeUI(); triggerDeferredUpdateIfReady(); }
     if (pageId === 'profiles') renderProfiles();
     if (pageId === 'leader') renderLeader(currentTab);
     if (pageId === 'league') renderLeagues();
@@ -1454,9 +1454,18 @@ function startSystemMaintenanceAndUpdateListeners() {
                 modal.classList.remove('open');
                 return;
             }
+            var updStamp = String(u.updatedAt || u.version || '');
+            var appliedTs = '';
             var dismissedTs = '';
-            try { dismissedTs = localStorage.getItem('cc_dismissed_upd_ts') || ''; } catch (e) {}
-            if (!u.required && String(u.updatedAt || '') === dismissedTs) {
+            try {
+                appliedTs = localStorage.getItem('cc_applied_upd_ts') || '';
+                dismissedTs = localStorage.getItem('cc_dismissed_upd_ts') || '';
+            } catch (e) {}
+            if (updStamp && updStamp === appliedTs) {
+                modal.classList.remove('open');
+                return;
+            }
+            if (!u.required && updStamp && updStamp === dismissedTs) {
                 modal.classList.remove('open');
                 return;
             }
@@ -1474,26 +1483,25 @@ function startSystemMaintenanceAndUpdateListeners() {
 function dismissOptionalUpdate() {
     var modal = document.getElementById('forceUpdateModal');
     if (modal) modal.classList.remove('open');
-    if (activeForceUpdateConfig && activeForceUpdateConfig.updatedAt) {
-        try { localStorage.setItem('cc_dismissed_upd_ts', String(activeForceUpdateConfig.updatedAt)); } catch (e) {}
+    if (activeForceUpdateConfig) {
+        var updStamp = String(activeForceUpdateConfig.updatedAt || activeForceUpdateConfig.version || '');
+        try { localStorage.setItem('cc_dismissed_upd_ts', updStamp); } catch (e) {}
     }
 }
 
 function applyForceUpdateAction() {
     var u = activeForceUpdateConfig;
+    if (u) {
+        var updStamp = String(u.updatedAt || u.version || '');
+        try { localStorage.setItem('cc_applied_upd_ts', updStamp); } catch (e) {}
+    }
     if (u && u.url && u.url.trim()) {
         var targetUrl = u.url.trim();
         if (!/^https?:\/\//i.test(targetUrl)) targetUrl = 'https://' + targetUrl;
         window.open(targetUrl, '_blank', 'noopener');
         return;
     }
-    if ('caches' in window) {
-        caches.keys().then(function(names) {
-            return Promise.all(names.map(function(n) { return caches.delete(n); }));
-        }).finally(function() { location.reload(true); });
-    } else {
-        location.reload(true);
-    }
+    forceFreshAppReload('🚀 Updating CRIC CLASH...');
 }
 
 function openPublicHistoryScorecard(idx) {
@@ -3213,7 +3221,159 @@ function scrollLeaderTabs(delta) {
 }
 
 (function bindLeaderTabsWheelScroll() {
-    window.addEventListener('DOMContentLoaded', function() {
+    
+/* ==========================================================================
+   CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v13.0)
+   - Never deletes localStorage (Players, History, Leagues, Wallpaper 100% Safe)
+   - Auto-detects new GitHub Pages deployments via updateViaCache: 'none'
+   - Auto-reloads cleanly when idle (defers reload if a live match is in progress)
+   ========================================================================== */
+var APP_BUILD_VERSION = 'v13.0';
+var swRegistrationRef = null;
+var swReloadInProgress = false;
+var pendingAppUpdateReload = false;
+
+function cleanCacheBustParamFromUrl() {
+    try {
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('upd')) {
+            url.searchParams.delete('upd');
+            window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : '') + url.hash);
+        }
+    } catch (e) {}
+}
+
+function forceFreshAppReload(toastMsg) {
+    if (swReloadInProgress) return;
+    swReloadInProgress = true;
+    if (toastMsg) showToast(toastMsg);
+
+    // Save current app data safely before reloading (NEVER clears localStorage!)
+    try { saveAll(true); } catch (e) {}
+    if (matchActive) {
+        try { autoSaveBallByBallState(); } catch (e) {}
+    }
+
+    var tasks = [];
+    if ('caches' in window) {
+        tasks.push(
+            caches.keys().then(function(names) {
+                return Promise.all(names.map(function(n) { return caches.delete(n); }));
+            }).catch(function() {})
+        );
+    }
+    if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+        tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                return Promise.all(regs.map(function(reg) {
+                    return reg.update().catch(function() {});
+                }));
+            }).catch(function() {})
+        );
+    }
+
+    Promise.all(tasks).finally(function() {
+        try { sessionStorage.setItem('cc_last_sw_reload', String(Date.now())); } catch (e) {}
+        var url = new URL(window.location.href);
+        url.searchParams.set('upd', String(Date.now()));
+        window.location.replace(url.toString());
+    });
+}
+
+function triggerDeferredUpdateIfReady() {
+    if (pendingAppUpdateReload && !matchActive) {
+        pendingAppUpdateReload = false;
+        forceFreshAppReload('✨ Applying downloaded update...');
+    }
+}
+
+function initAutoUpdateManager() {
+    cleanCacheBustParamFromUrl();
+    var verBadge = document.getElementById('appVersionBadge');
+    if (verBadge) verBadge.textContent = APP_BUILD_VERSION;
+
+    if (!('serviceWorker' in navigator)) return;
+
+    navigator.serviceWorker.addEventListener('controllerchange', function() {
+        if (swReloadInProgress) return;
+        // Loop protection: don't reload more than once within 10 seconds
+        var lastReload = 0;
+        try { lastReload = parseInt(sessionStorage.getItem('cc_last_sw_reload') || '0', 10) || 0; } catch (e) {}
+        if (Date.now() - lastReload < 10000) return;
+
+        if (matchActive) {
+            pendingAppUpdateReload = true;
+            showToast('✨ Update ready! Will auto-apply after match.');
+        } else {
+            forceFreshAppReload('✨ New update installed! Refreshing...');
+        }
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
+        swRegistrationRef = reg;
+
+        function activateWaitingWorker(worker) {
+            if (!worker) return;
+            try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        }
+
+        if (reg.waiting) {
+            activateWaitingWorker(reg.waiting);
+        }
+
+        reg.addEventListener('updatefound', function() {
+            var newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', function() {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    activateWaitingWorker(newWorker);
+                }
+            });
+        });
+
+        // Check immediately on boot
+        reg.update().catch(function() {});
+
+        // Check whenever user brings app back to foreground or reconnects
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'visible' && swRegistrationRef) {
+                swRegistrationRef.update().catch(function() {});
+                triggerDeferredUpdateIfReady();
+            }
+        });
+        window.addEventListener('online', function() {
+            if (swRegistrationRef) swRegistrationRef.update().catch(function() {});
+        });
+
+        // Periodic background check every 10 minutes
+        setInterval(function() {
+            if (swRegistrationRef && navigator.onLine) {
+                swRegistrationRef.update().catch(function() {});
+            }
+        }, 10 * 60 * 1000);
+    }).catch(function() {});
+}
+
+function checkForAppUpdateManual() {
+    if (!navigator.onLine) return showToast('📴 Connect to internet to check for updates');
+    showToast('🔄 Checking for latest update...');
+    if ('serviceWorker' in navigator && swRegistrationRef) {
+        swRegistrationRef.update().then(function() {
+            if (swRegistrationRef.waiting) {
+                swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+                setTimeout(function() { forceFreshAppReload('✨ Applying latest update...'); }, 350);
+            } else {
+                forceFreshAppReload('🔄 Refreshing latest version (data safe)...');
+            }
+        }).catch(function() {
+            forceFreshAppReload('🔄 Refreshing latest version...');
+        });
+    } else {
+        forceFreshAppReload('🔄 Refreshing latest version...');
+    }
+}
+
+window.addEventListener('DOMContentLoaded', function() {
         var bar = document.getElementById('leaderStatTabs');
         if (!bar) return;
         bar.addEventListener('wheel', function(e) {
@@ -5068,9 +5228,7 @@ window.addEventListener('DOMContentLoaded', function() {
     startCricClashAdminMonitor();
     startGlobalAnnouncementListener();
     startSystemMaintenanceAndUpdateListeners();
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(function() {});
-    }
+    initAutoUpdateManager();
     var roomParam = new URLSearchParams(window.location.search).get('room');
     if (roomParam) {
         openFullSpectatorScreen(roomParam, true);
