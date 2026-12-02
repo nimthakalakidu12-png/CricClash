@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16.1">
+<link rel="stylesheet" href="style.css?v=17.1">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -92,46 +92,54 @@
   <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD BANNER (HOME TOP) -->
   <div id="homePromoBannerWrap" style="display:none"></div>
 
-  <div class="glass hero holo-card hero-compact-card specular-tilt-card">
+  <div class="glass hero holo-card hero-compact-card specular-tilt-card flagship-masthead">
     <div class="hero-top-row">
       <div style="min-width:0">
-        <span class="sync-pill" style="padding:3px 8px;font-size:7.5px"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
+        <span class="sync-pill flagship-status-pill"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
         <h1 class="hero-brand-title hero-brand-inline">CRIC <span class="hero-brand-accent">CLASH</span></h1>
       </div>
-      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-        <button id="pwaInstallBtn" class="btn gold" style="display:none;padding:5px 9px;font-size:8.5px;border-radius:99px" onclick="installPWA()">📲 APP</button>
-        <button class="btn light" style="padding:5px 10px;font-size:8.5px;border-radius:99px" onclick="cycleAppTheme()">🎨 THEME</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button id="pwaInstallBtn" class="btn gold flagship-chip-btn" style="display:none" onclick="installPWA()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>APP</span>
+        </button>
+        <button class="btn light flagship-chip-btn" onclick="cycleAppTheme()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18V3z" fill="currentColor" opacity="0.3"/></svg>
+          <span>THEME</span>
+        </button>
       </div>
     </div>
   </div>
 
   <!-- Floating Bento Quick-Action Strip -->
-  <div class="bento-quick-strip">
+  <div class="bento-quick-strip flagship-bento-strip">
     <button class="bento-quick-pill" onclick="showPage('league')">
-      <span class="bq-ico">🏆</span>
+      <span class="bq-svg-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span>
       <span>LEAGUES</span>
     </button>
     <button class="bento-quick-pill" onclick="openSpectatorHub()">
-      <span class="bq-ico">📡</span>
-      <span>LIVE TV / QR</span>
+      <span class="bq-svg-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg></span>
+      <span>LIVE TV</span>
     </button>
     <button class="bento-quick-pill" onclick="showPage('leader')">
-      <span class="bq-ico">📊</span>
+      <span class="bq-svg-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
       <span>RANKINGS</span>
     </button>
   </div>
 
   <!-- Public Live & Archive Hub -->
-  <div id="rivalryBox" class="glass" style="border:1.5px solid var(--cyan);padding:11px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="live-dot" style="background:#ff2d55"></span>
-        <span style="font-size:11px;font-weight:900;color:var(--gold)">🌐 LIVE & ARCHIVE HUB</span>
+  <div id="rivalryBox" class="glass flagship-card">
+    <div class="flagship-card-hdr">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span class="live-dot" style="background:var(--red)"></span>
+        <span class="flagship-eyebrow">LIVE BROADCAST HUB</span>
       </div>
-      <div style="display:flex;gap:4px">
-        <button class="btn light active" id="pubHubTab_live" style="padding:4px 8px;font-size:8px" onclick="switchPublicHubTab('live')">🔴 LIVE</button>
-        <button class="btn light" id="pubHubTab_history" style="padding:4px 8px;font-size:8px" onclick="switchPublicHubTab('history')">📜 HISTORY</button>
-        <button class="btn light" style="padding:4px 7px;font-size:8px" onclick="refreshPublicHubFeed()">🔄</button>
+      <div class="flagship-seg-group">
+        <button class="btn light active flagship-mini-tab" id="pubHubTab_live" onclick="switchPublicHubTab('live')">LIVE</button>
+        <button class="btn light flagship-mini-tab" id="pubHubTab_history" onclick="switchPublicHubTab('history')">ARCHIVE</button>
+        <button class="btn light flagship-mini-ico" onclick="refreshPublicHubFeed()" title="Refresh" aria-label="Refresh">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
       </div>
     </div>
     <!-- GLOBAL ADMIN ANNOUNCEMENT / PROMO AD CARD (LIVE HUB) -->
@@ -141,10 +149,13 @@
   </div>
 
   <!-- Setup Clash Card -->
-  <div class="glass" style="border:1.5px solid var(--gold);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h3 style="margin:0;font-size:13px">⚔️ MATCH SETUP</h3>
-      <span id="autoSaveBadge" style="background:#00c853;color:#fff;padding:3px 7px;border-radius:99px;font-size:7px;font-weight:900">🛡️ AUTO-SAVE</span>
+  <div class="glass flagship-card flagship-setup-card">
+    <div class="flagship-card-hdr" style="margin-bottom:12px">
+      <div>
+        <div class="flagship-eyebrow">NEW FIXTURE</div>
+        <h3 class="flagship-section-title">Match Setup</h3>
+      </div>
+      <span id="autoSaveBadge" class="flagship-autosave-pill"><span class="live-dot" style="width:5px;height:5px"></span> AUTO-SAVE</span>
     </div>
 
     <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin-bottom:10px">
@@ -249,7 +260,7 @@
       </div>
     </div>
 
-    <button type="button" class="btn gold" style="width:100%;padding:14px;font-size:12px;margin-top:10px" onclick="startSetupMatch()">⚔️ START CLASH →</button>
+    <button type="button" class="btn gold flagship-primary-cta" style="width:100%;margin-top:12px" onclick="startSetupMatch()">START CLASH →</button>
   </div>
 
   <!-- Match Archive -->
@@ -275,7 +286,7 @@
 
 <!-- PROFILES PAGE -->
 <div id="profilesPage" class="page">
-  <div class="glass"><h2 style="margin:0;font-size:14px">👤 Players & Career (Radar Analytics)</h2></div>
+  <div class="glass flagship-page-hdr"><div class="flagship-eyebrow">ROSTER &amp; ANALYTICS</div><h2 class="flagship-page-title">Players &amp; Career</h2></div>
   <div class="glass">
     <div style="display:flex;gap:6px">
       <input type="text" id="pName" placeholder="Enter player name" style="flex:1">
@@ -322,8 +333,9 @@
         <span id="freeHitBadge" style="display:none;background:#ff1744;color:#fff;padding:2px 7px;border-radius:99px;font-size:8px;font-weight:900">FREE HIT!</span>
       </div>
       <div style="display:flex;gap:4px;align-items:center">
-        <button id="voiceScoreBtn" class="btn light" style="padding:4px 9px;font-size:8px;border-radius:99px;background:rgba(255,255,255,0.12);color:#fff" onclick="toggleVoiceScoring()">🎙️ VOICE OFF</button>
-        <button class="btn light" style="padding:4px 8px;font-size:8px;border-radius:99px;background:rgba(255,255,255,0.12);color:#fff" onclick="openSpectatorHub()">📡 QR</button>
+        <button id="voiceLangBtn" class="btn light flagship-jumbo-pill" style="padding:5px 8px !important;color:var(--gold) !important" onclick="toggleVoiceScoringLang()" title="Switch Voice Language (Sinhala / English)">SI</button>
+        <button id="voiceScoreBtn" class="btn light flagship-jumbo-pill" onclick="toggleVoiceScoring()">VOICE OFF</button>
+        <button class="btn light flagship-jumbo-pill" onclick="openSpectatorHub()">LIVE QR</button>
       </div>
     </div>
 
@@ -347,7 +359,7 @@
     <div id="winPredictorBox" style="margin-top:10px;padding:7px 10px;background:rgba(0,0,0,0.35);border-radius:12px;border:1px solid rgba(255,255,255,0.08)">
       <div style="display:flex;justify-content:space-between;font-size:8px;font-weight:900;margin-bottom:4px">
         <span id="winPredTeamA" style="color:var(--gold)">TEAM A 50%</span>
-        <span style="color:var(--muted);letter-spacing:0.5px">🤖 AI WIN PREDICTOR</span>
+        <span style="color:var(--muted);letter-spacing:1px">WIN PROBABILITY</span>
         <span id="winPredTeamB" style="color:var(--cyan)">TEAM B 50%</span>
       </div>
       <div class="h2h-bar-track" style="height:6px">
@@ -444,35 +456,35 @@
   </div>
 
   <!-- Control Deck -->
-  <div class="glass">
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px">
-      <button class="btn light score-pad-btn" onclick="score(1)">+1</button>
-      <button class="btn gold score-pad-btn" onclick="score(4)">+4</button>
-      <button class="btn dark score-pad-btn" style="background:linear-gradient(135deg,#a855f7,#6366f1);border:none" onclick="score(6)">+6</button>
-      <button class="btn light score-pad-btn" onclick="score(0)">DOT</button>
-      <button class="btn light score-pad-btn" onclick="score(2)">+2</button>
-      <button class="btn light score-pad-btn" onclick="score(3)">+3</button>
-      <button class="btn light score-pad-btn" style="background:#00c853;color:#fff;border:none" onclick="extraWd()">WD</button>
-      <button class="btn red score-pad-btn" onclick="outPlayer()">OUT</button>
+  <div class="glass flagship-card flagship-keypad-card">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+      <button class="btn light score-pad-btn" onclick="score(1)">1</button>
+      <button class="btn score-pad-btn key-four" onclick="score(4)">4</button>
+      <button class="btn score-pad-btn key-six" onclick="score(6)">6</button>
+      <button class="btn light score-pad-btn key-dot" onclick="score(0)">DOT</button>
+      <button class="btn light score-pad-btn" onclick="score(2)">2</button>
+      <button class="btn light score-pad-btn" onclick="score(3)">3</button>
+      <button class="btn score-pad-btn key-wide" onclick="extraWd()">WD</button>
+      <button class="btn score-pad-btn key-out" onclick="outPlayer()">OUT</button>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px">
-      <button class="btn dark uniform-btn" style="background:#ff6f00;font-size:9px;border:none" onclick="extraNoBall()">NB + FH</button>
-      <button class="btn light uniform-btn" style="font-size:9px;border-color:var(--gold);color:var(--gold)" onclick="scoreOverthrow()">+ OT</button>
-      <button class="btn light uniform-btn" style="font-size:9px" onclick="switchStrikeBtn()">⚡ STRIKE</button>
-      <button class="btn light uniform-btn" style="font-size:9px" onclick="quickNextBowler()">⚡ BOWL</button>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px">
+      <button class="btn uniform-btn key-nb" onclick="extraNoBall()">NB + FH</button>
+      <button class="btn light uniform-btn key-ot" onclick="scoreOverthrow()">+ OT</button>
+      <button class="btn light uniform-btn flagship-util-key" onclick="switchStrikeBtn()">STRIKE</button>
+      <button class="btn light uniform-btn flagship-util-key" onclick="quickNextBowler()">BOWLER</button>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:7px">
-      <button class="btn light uniform-btn" onclick="undo()">↩️ UNDO</button>
-      <button class="btn light uniform-btn" onclick="openBallEdit()">📜 BALLS</button>
-      <button class="btn gold uniform-btn" onclick="openLiveGraphsModal()">📈 CHARTS</button>
-      <button class="btn light uniform-btn" onclick="confirmAbandonMatch()">🗑️ ABORT</button>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:7px">
+      <button class="btn light uniform-btn flagship-util-key" onclick="undo()">UNDO</button>
+      <button class="btn light uniform-btn flagship-util-key" onclick="openBallEdit()">BALLS</button>
+      <button class="btn gold uniform-btn flagship-util-key" onclick="openLiveGraphsModal()">CHARTS</button>
+      <button class="btn light uniform-btn flagship-util-key key-abort" onclick="confirmAbandonMatch()">ABORT</button>
     </div>
 
-    <div id="shareLiveBtnWrap" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-      <button class="btn dark uniform-btn" style="font-size:10px;border-color:var(--gold)" onclick="shareLiveLink()">📡 LINK + QR</button>
-      <button class="btn light uniform-btn" style="font-size:10px" onclick="triggerDLSMethod()">🌧️ DLS TARGET</button>
+    <div id="shareLiveBtnWrap" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px">
+      <button class="btn light uniform-btn flagship-util-key" style="border-color:var(--border-hi);color:var(--gold)" onclick="shareLiveLink()">SHARE LIVE QR</button>
+      <button class="btn light uniform-btn flagship-util-key" onclick="triggerDLSMethod()">DLS TARGET</button>
     </div>
   </div>
 
@@ -492,8 +504,8 @@
 
 <!-- LEAGUE PAGE -->
 <div id="leaguePage" class="page">
-  <div class="glass"><h2 style="margin:0;font-size:14px">🏆 Pro League & Points Table</h2></div>
-  <div class="glass" style="border:2px solid var(--gold);padding:14px">
+  <div class="glass flagship-page-hdr"><div class="flagship-eyebrow">TOURNAMENT HUB</div><h2 class="flagship-page-title">Leagues &amp; Brackets</h2></div>
+  <div class="glass flagship-card">
     <input type="text" id="leagueNameInput" placeholder="🏏 Enter tournament name (e.g. Lankans Premier League)" style="margin-bottom:10px;padding:12px">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:12px">
       <div style="background:var(--pill-bg);padding:8px;border-radius:10px;border:1px solid var(--border)">
@@ -565,9 +577,9 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div>
         <div style="font-size:8px;color:var(--gold);font-weight:900;letter-spacing:1.2px">PRO PLAYER RANKINGS</div>
-        <h2 style="margin:3px 0 0;font-size:17px;font-family:'Space Grotesk',sans-serif">🏆 LEADERBOARD &amp; H2H</h2>
+        <h2 class="flagship-page-title" style="margin-top:2px">Leaderboard &amp; H2H</h2>
       </div>
-      <button class="btn gold" style="padding:7px 11px;font-size:9px;border-radius:99px" onclick="openCompareModal()">⚔️ H2H RIVALRY</button>
+      <button class="btn gold" style="padding:7px 11px;font-size:9px;border-radius:99px" onclick="openCompareModal()">H2H COMPARE</button>
     </div>
     <input type="text" id="leaderSearchInput" class="liquid-search-input" placeholder="🔍 Filter ranked players..." oninput="renderLeader(currentTab)" style="margin-top:10px;padding:8px 11px;font-size:10px">
   </div>
@@ -579,13 +591,13 @@
     <div class="leader-tab-shell">
       <button type="button" class="tab-scroll-arrow" onclick="scrollLeaderTabs(-150)" aria-label="Scroll left">‹</button>
       <div class="tab-bar leader-stat-tabs" id="leaderStatTabs">
-        <button id="tabRuns" class="btn light active" onclick="renderLeader('runs')">🟠 RUNS</button>
-        <button id="tabWickets" class="btn light" onclick="renderLeader('wickets')">🟣 WKTS</button>
-        <button id="tabAvg" class="btn light" onclick="renderLeader('avg')">📊 AVG</button>
-        <button id="tabSr" class="btn light" onclick="renderLeader('sr')">⚡ SR</button>
-        <button id="tabSixes" class="btn light" onclick="renderLeader('sixes')">🚀 6s</button>
-        <button id="tabFours" class="btn light" onclick="renderLeader('fours')">🔥 4s</button>
-        <button id="tabWins" class="btn light" onclick="renderLeader('wins')">🏆 WINS</button>
+        <button id="tabRuns" class="btn light active" onclick="renderLeader('runs')">RUNS</button>
+        <button id="tabWickets" class="btn light" onclick="renderLeader('wickets')">WKTS</button>
+        <button id="tabAvg" class="btn light" onclick="renderLeader('avg')">AVG</button>
+        <button id="tabSr" class="btn light" onclick="renderLeader('sr')">SR</button>
+        <button id="tabSixes" class="btn light" onclick="renderLeader('sixes')">6s</button>
+        <button id="tabFours" class="btn light" onclick="renderLeader('fours')">4s</button>
+        <button id="tabWins" class="btn light" onclick="renderLeader('wins')">WINS</button>
       </div>
       <button type="button" class="tab-scroll-arrow" onclick="scrollLeaderTabs(150)" aria-label="Scroll right">›</button>
     </div>
@@ -599,16 +611,16 @@
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div>
         <div style="font-size:9px;color:var(--gold);font-weight:900">113 UNLOCKABLE BADGES</div>
-        <h2 style="margin:3px 0 0;font-size:17px">🏆 TROPHIES & BADGES</h2>
+        <h2 class="flagship-page-title" style="margin-top:2px">Trophies &amp; Badges</h2>
       </div>
-      <div style="font-size:28px">🏛️</div>
+      <div class="flagship-hdr-emblem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg></div>
     </div>
   </div>
   <div id="trophyStatsDashboard" class="glass holo-card" style="border-left:4px solid var(--gold)"></div>
   <div class="tab-bar" style="margin-bottom:0">
-    <button class="btn light active" id="btnTabTrophyBadges" onclick="renderTrophiesTab('badges')">🎖️ Badges</button>
-    <button class="btn light" id="btnTabTrophyMatch" onclick="renderTrophiesTab('match')">🏅 Match MVP</button>
-    <button class="btn light" id="btnTabTrophyHOF" onclick="renderTrophiesTab('hof')">🌟 Hall of Fame</button>
+    <button class="btn light active" id="btnTabTrophyBadges" onclick="renderTrophiesTab('badges')">Badges</button>
+    <button class="btn light" id="btnTabTrophyMatch" onclick="renderTrophiesTab('match')">Match MVP</button>
+    <button class="btn light" id="btnTabTrophyHOF" onclick="renderTrophiesTab('hof')">Hall of Fame</button>
   </div>
   <div id="badgesPlayerFilterWrap" style="margin-top:8px;display:none">
     <select id="badgeShowcasePlayerSelect" onchange="renderTrophiesTab('badges')" style="padding:8px 12px;font-size:11px"></select>
@@ -620,10 +632,10 @@
 
 <!-- SETTINGS PAGE -->
 <div id="settingsPage" class="page">
-  <div class="glass"><h2 style="margin:0;font-size:16px">⚙️ Settings & Themes</h2><small style="color:var(--muted)">CRIC CLASH</small></div>
+  <div class="glass flagship-page-hdr"><div class="flagship-eyebrow">PREFERENCES &amp; APPEARANCE</div><h2 class="flagship-page-title">Settings &amp; Themes</h2></div>
 
-  <div class="glass" style="border:1.5px solid var(--gold)">
-    <div style="font-size:11px;font-weight:900;color:var(--gold);margin-bottom:8px">🎭 LIQUID THEMES</div>
+  <div class="glass flagship-card">
+    <div class="flagship-eyebrow" style="margin-bottom:9px">APPEARANCE THEMES</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
       <div id="themeBtn_oled" class="theme-card-btn active" onclick="setAppTheme('oled')">🌑 OLED Dark</div>
       <div id="themeBtn_pearl" class="theme-card-btn theme-btn-pearl" onclick="setAppTheme('pearl')">🤍 Pearl Royal</div>
@@ -690,7 +702,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v16.1</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v17.1</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -772,14 +784,32 @@
 </div>
 </div>
 
-<!-- BOTTOM NAV -->
-<div class="nav" id="mainBottomNav">
-  <button id="navHome" class="active" onclick="showPage('home')">🏠 Home</button>
-  <button id="navProfiles" onclick="showPage('profiles')">👤 Players</button>
-  <button id="navLeader" onclick="showPage('leader')">📊 Board</button>
-  <button id="navLeague" onclick="showPage('league')">🏆 League</button>
-  <button id="navTrophy" onclick="showPage('trophy')">🎖️ Badges</button>
-  <button id="navSettings" onclick="showPage('settings')">⚙️</button>
+<!-- BOTTOM NAV (LIQUID GLASS SVG DOCK) -->
+<div class="nav flagship-dock" id="mainBottomNav">
+  <button id="navHome" class="active" onclick="showPage('home')" aria-label="Home">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>Home</span>
+  </button>
+  <button id="navProfiles" onclick="showPage('profiles')" aria-label="Players">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>Players</span>
+  </button>
+  <button id="navLeader" onclick="showPage('leader')" aria-label="Board">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span>Board</span>
+  </button>
+  <button id="navLeague" onclick="showPage('league')" aria-label="League">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+    <span>League</span>
+  </button>
+  <button id="navTrophy" onclick="showPage('trophy')" aria-label="Badges">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
+    <span>Badges</span>
+  </button>
+  <button id="navSettings" onclick="showPage('settings')" aria-label="Settings">
+    <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span>More</span>
+  </button>
 </div>
 
 <!-- MODALS -->
@@ -1048,6 +1078,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=16.1"></script>
+<script src="script.js?v=17.1"></script>
 </body>
 </html>

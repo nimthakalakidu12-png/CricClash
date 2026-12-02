@@ -542,9 +542,9 @@ function speakCommentary(text) {
         u.rate = 1.06;
         u.pitch = 1.05;
         u.volume = 1.0;
-        u.onstart = function() { ttsMuteMicUntil = Date.now() + 3200; };
+        u.onstart = function() { ttsMuteMicUntil = Date.now() + 1400; };
         u.onend = function() { ttsMuteMicUntil = Date.now() + 350; };
-        ttsMuteMicUntil = Date.now() + 2600;
+        ttsMuteMicUntil = Date.now() + 1200;
         window.speechSynthesis.speak(u);
     } catch (e) {}
 }
@@ -4720,6 +4720,7 @@ function loginWithGoogle() {
         localStorage.setItem('cric_gmail_user', currentGmailUser);
         localStorage.setItem('cric_google_name', currentGoogleName);
         updateAuthUI();
+    updateVoiceLangButtonUI();
         showToast('✅ Signed in as ' + currentGmailUser);
         if (players.length === 0 && matchHistory.length === 0) {
             cloudRestore(false);
@@ -5114,42 +5115,62 @@ function openBallEdit() {
 }
 function closeBallEdit() { document.getElementById('ballEditModal').classList.remove('open'); }
 
-/* ================== ULTRA-ADVANCED AUTOMATIC VOICE SCORING ENGINE ================== */
-var voiceMicStream = null;
-var voiceLastResultIdx = -1;
+/* ================== ULTRA-SENSITIVE VOICE SCORING ENGINE (ANDROID & MOBILE FIXED • v17.1) ================== */
 var voiceLastActionTime = 0;
+var voiceLastMatchedPhrase = '';
 var ttsMuteMicUntil = 0;
-var voiceFallbackLangs = ['si-LK', 'en-IN', 'en-US'];
-var voiceLangFallbackIdx = 0;
+var voiceScoringLang = localStorage.getItem('cc_voice_lang') || 'si-LK';
 var voiceRestartTimer = null;
+var voiceIsStarting = false;
+var voiceConsecutiveErrors = 0;
+
+function updateVoiceLangButtonUI() {
+    var lBtn = document.getElementById('voiceLangBtn');
+    if (lBtn) {
+        lBtn.textContent = (voiceScoringLang === 'si-LK') ? 'SI' : 'EN';
+    }
+}
+
+function toggleVoiceScoringLang() {
+    voiceScoringLang = (voiceScoringLang === 'si-LK') ? 'en-IN' : 'si-LK';
+    try { localStorage.setItem('cc_voice_lang', voiceScoringLang); } catch (e) {}
+    updateVoiceLangButtonUI();
+    showToast(voiceScoringLang === 'si-LK' ? '🎙️ Voice Mode: Sinhala + English (SI)' : '🎙️ Voice Mode: English / Singlish (EN)');
+    if (voiceScoringActive && matchActive) {
+        // Restart recognizer immediately with the newly selected language
+        if (voiceRestartTimer) { clearTimeout(voiceRestartTimer); voiceRestartTimer = null; }
+        if (recognition) {
+            try { recognition.abort(); } catch (e) {}
+        }
+    }
+}
 
 function parseVoiceCricketCommand(rawTranscript) {
     var cmd = (rawTranscript || '').toLowerCase().trim();
     if (!cmd) return null;
 
-    // Normalize punctuation and extra spaces
     var clean = cmd.replace(/[.,!?'"\-_/]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!clean) return null;
 
-    // PRIORITY 1: Multi-word & Special Commands FIRST (prevents "no ball" -> "no run" or "run out" -> "+1")
+    // PRIORITY 1: Multi-word & Special Commands FIRST
     if (/(නෝ\s*බෝල්|නොබෝල්|නෝබෝල්|නො\s*බෝල්|ෆ්‍රී\s*හිට්|ෆ්‍රීහිට්|\bno\s*ball\b|\bnoball\b|\bno\s*bowl\b|\bnoble\b|\bfree\s*hit\b|\bfreehit\b)/.test(clean)) {
         return { action: 'nb', label: 'NB + FH' };
     }
-    if (/(අවුට්|විකට්|විකට්ටුව|දැවී|දැවි|කැච්|බෝල්ඩ්|රන්\s*අවුට්|ස්ටම්ප්|\bout\b|\bwicket\b|\bwikket\b|\bgone\b|\bbowled\b|\bbold\b|\bcaught\b|\bcot\b|\blbw\b|\brun\s*out\b|\bstumped\b|\bhowzat\b|\bhow's that\b|\bawut\b|\bwikat\b|\bwickets\b)/.test(clean)) {
+    if (/(අවුට්|අවුට|විකට්|විකට්ටුව|දැවී|දැවි|කැච්|බෝල්ඩ්|රන්\s*අවුට්|ස්ටම්ප්|\bout\b|\bwicket\b|\bwikket\b|\bgone\b|\bbowled\b|\bbold\b|\bcaught\b|\bcot\b|\blbw\b|\brun\s*out\b|\bstumped\b|\bhowzat\b|\bawut\b|\bwikat\b|\bwickets\b)/.test(clean)) {
         return { action: 'out', label: 'OUT' };
     }
-    if (/(වයිඩ්|වයිට්|වයිඩ්\s*බෝල්|\bwide\b|\bwhite\b|\bwild\b|\bwait\b|\bwayid\b|\bwaid\b|\bwide\s*ball\b)/.test(clean)) {
+    if (/(වයිඩ්|වයිට්|වයිඩ|වයිඩ්\s*බෝල්|\bwide\b|\bwhite\b|\bwild\b|\bwait\b|\bwayid\b|\bwaid\b|\bwide\s*ball\b)/.test(clean)) {
         return { action: 'wd', label: 'WD' };
     }
     if (/(අන්ඩු|අන්ඩූ|ආපස්සට|වැරදුනා|වැරදියි|කැන්සල්|බැක්|\bundo\b|\bandu\b|\bback\b|\bcancel\b|\bmistake\b|\breverse\b)/.test(clean)) {
         return { action: 'undo', label: 'UNDO' };
     }
 
-    // PRIORITY 2: Boundary & Run Scores (Sinhala Unicode + Phonetic Sinhala-English + Singlish + English + Digits)
-    if (/(හය|හයේ|හයක්|හයයි|හයෙ|හයට|සික්ස්|සික්|හය\s*ක්|\bsix\b|\bsixer\b|\bsixth\b|\b6\b|\bhaya\b|\bhaye\b|\bhayak\b|\bhayai\b|\bsiks\b|\bsixs\b|\bseeks\b|\bsex\b|\bsick\b|\bfix\b|\bticks\b|\bchakka\b)/.test(clean)) {
+    // PRIORITY 2: Boundary & Run Scores (Sinhala Unicode + Soft-Speech Phonetics + Singlish + English + Digits)
+    if (/(හය|හයේ|හයක්|හයයි|හයෙ|හයට|සික්ස්|සික්|හය\s*ක්|\bsix\b|\bsixer\b|\bsixth\b|\bsixes\b|\b6\b|\bhaya\b|\bhaye\b|\bhayak\b|\bhayai\b|\bsiks\b|\bsixs\b|\bseeks\b|\bsex\b|\bsick\b|\bfix\b|\bticks\b|\bchakka\b)/.test(clean)) {
         return { action: 'six', label: '+6' };
     }
-    if (/(හතර|හතරේ|හතරක්|හතරයි|හතරෙ|ෆෝ|ෆෝර්|පෝ|පෝර්|බවුන්ඩරි|\bfour\b|\b4\b|\bfor\b|\bfore\b|\bfourth\b|\bboundary\b|\bhathara\b|\bhatara\b|\bhathare\b|\bhatare\b|\bhatharak\b|\bhatharai\b|\bfall\b|\bfar\b|\bfoul\b|\bcore\b|\bchauka\b)/.test(clean)) {
+    if (/(හතර|හතරේ|හතරක්|හතරයි|හතරෙ|ෆෝ|ෆෝර්|පෝ|පෝර්|බවුන්ඩරි|\bfour\b|\b4\b|\bfor\b|\bfore\b|\bfourth\b|\bboundary\b|\bhathara\b|\bhatara\b|\bhathare\b|\bhatare\b|\bhatharak\b|\bhatharai\b|\bfall\b|\bfar\b|\bfoul\b|\bcore\b|\bfo\b|\bchauka\b)/.test(clean)) {
         return { action: 'four', label: '+4' };
     }
     if (/(තුන|තුනේ|තුනක්|තුනයි|තුනෙ|ත්‍රී|ත්‍රි|\bthree\b|\b3\b|\btree\b|\bfree\b|\bthuna\b|\btuna\b|\bthune\b|\bthunak\b|\bthunai\b|\btunai\b|\btriple\b)/.test(clean)) {
@@ -5158,10 +5179,10 @@ function parseVoiceCricketCommand(rawTranscript) {
     if (/(දෙක|දෙකේ|දෙකක්|දෙකයි|දෙකෙ|ටූ|ටු|ඩබල්|\btwo\b|\b2\b|\bto\b|\btoo\b|\bdouble\b|\btu\b|\bdeka\b|\bdeke\b|\bdekak\b|\bdekai\b)/.test(clean)) {
         return { action: 'two', label: '+2' };
     }
-    if (/(ඩොට්|බින්දුව|බිංදුව|බින්දු|ලකුණු\s*නෑ|ලකුණක්\s*නෑ|නෑ|\bdot\b|\bdot\s*ball\b|\b0\b|\bzero\b|\bno\s*run\b|\bnothing\b|\bnil\b|\bbinduwa\b|\bbinduva\b|\bbindu\b|\bnot\b|\bgot\b)/.test(clean)) {
+    if (/(ඩොට්|ඩොට|බින්දුව|බිංදුව|බින්දු|ලකුණු\s*නෑ|ලකුණක්\s*නෑ|නෑ|\bdot\b|\bdot\s*ball\b|\b0\b|\bzero\b|\bno\s*run\b|\bnothing\b|\bnil\b|\bbinduwa\b|\bbinduva\b|\bbindu\b|\bnot\b|\bgot\b|\bdog\b)/.test(clean)) {
         return { action: 'dot', label: 'DOT' };
     }
-    if (/(එක|එකේ|එකක්|එකයි|එකෙ|සිංගල්|සින්ගල්|වන්|රන්|\bone\b|\b1\b|\bwon\b|\bsingle\b|\brun\b|\bvan\b|\bfun\b|\beka\b|\beke\b|\bekak\b|\bekai\b)/.test(clean)) {
+    if (/(එක|එකේ|එකක්|එකයි|එකෙ|සිංගල්|සින්ගල්|වන්|රන්|\bone\b|\b1\b|\bwon\b|\bsingle\b|\brun\b|\bvan\b|\bfun\b|\bwant\b|\beka\b|\beke\b|\bekak\b|\bekai\b)/.test(clean)) {
         return { action: 'one', label: '+1' };
     }
 
@@ -5184,27 +5205,24 @@ function executeVoiceCricketCommand(parsed) {
 
 function stopVoiceScoringCleanly() {
     voiceScoringActive = false;
+    voiceIsStarting = false;
     if (voiceRestartTimer) { clearTimeout(voiceRestartTimer); voiceRestartTimer = null; }
     if (recognition) {
-        try { recognition.onend = null; recognition.onerror = null; recognition.stop(); } catch (e) {}
+        try { recognition.onend = null; recognition.onerror = null; recognition.onresult = null; recognition.abort(); } catch (e) {}
         recognition = null;
-    }
-    if (voiceMicStream) {
-        try { voiceMicStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
-        voiceMicStream = null;
     }
     var btn = document.getElementById('voiceScoreBtn');
     if (btn) {
-        btn.textContent = '🎙️ VOICE OFF';
+        btn.textContent = 'VOICE OFF';
         btn.classList.remove('voice-listening-active');
-        btn.style.background = 'rgba(255,255,255,0.12)';
-        btn.style.color = '#fff';
     }
+    var heardEl = document.getElementById('voiceHeardText');
+    if (heardEl) heardEl.textContent = '';
 }
 
 function toggleVoiceScoring() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return showToast('⚠️ Voice mic not supported in this browser');
+    if (!SR) return showToast('⚠️ Voice mic not supported in this browser (Use Chrome)');
     var btn = document.getElementById('voiceScoreBtn');
     if (voiceScoringActive) {
         stopVoiceScoringCleanly();
@@ -5212,88 +5230,136 @@ function toggleVoiceScoring() {
         return;
     }
 
-    voiceLangFallbackIdx = 0;
-
-    // Engage hardware/browser Auto Gain Control (AGC) + Noise Suppression so even soft whispers are picked up
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        }).then(function(stream) {
-            voiceMicStream = stream;
-        }).catch(function() {});
-    }
+    // Cancel any ongoing TTS commentary immediately so mic isn't blocked on start
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    ttsMuteMicUntil = 0;
+    voiceConsecutiveErrors = 0;
+    voiceLastMatchedPhrase = '';
+    updateVoiceLangButtonUI();
 
     function startRecognizerLoop() {
-        if (!voiceScoringActive || !matchActive) return;
+        if (!voiceScoringActive || !matchActive || voiceIsStarting) return;
+        voiceIsStarting = true;
+
+        var heardEl = document.getElementById('voiceHeardText');
+        if (heardEl && !heardEl.textContent) {
+            heardEl.textContent = '🎙️ Listening (' + (voiceScoringLang === 'si-LK' ? 'SI' : 'EN') + ')...';
+        }
+
+        // NOTE: Do NOT call getUserMedia() concurrently — on Android Chrome holding a MediaStream
+        // locks the hardware mic and causes SpeechRecognition to receive silence!
         recognition = new SR();
-        recognition.continuous = true;
-        recognition.interimResults = true; // Instant low-latency scoring even on soft speech
-        recognition.maxAlternatives = 8;   // Scan top 8 phonetic alternatives across Sinhala & English
-        recognition.lang = voiceFallbackLangs[voiceLangFallbackIdx] || 'si-LK';
-        voiceLastResultIdx = -1;
+        recognition.continuous = false;    // Single-utterance fast-restart mode works 10x better on Android Chrome & soft speech!
+        recognition.interimResults = true; // Instant low-latency trigger even on soft whispers
+        recognition.maxAlternatives = 10;  // Scan top 10 phonetic candidates
+        recognition.lang = voiceScoringLang || 'si-LK';
+
+        recognition.onstart = function() {
+            voiceIsStarting = false;
+            voiceConsecutiveErrors = 0;
+            var hEl = document.getElementById('voiceHeardText');
+            if (hEl && (!hEl.textContent || hEl.textContent.indexOf('Listening') !== -1)) {
+                hEl.textContent = '🎙️ Listening (' + (voiceScoringLang === 'si-LK' ? 'SI' : 'EN') + ')...';
+            }
+        };
 
         recognition.onresult = function(e) {
             if (!voiceScoringActive || !matchActive) return;
-            // Ignore self-echo while TTS commentary is speaking
-            if (Date.now() < ttsMuteMicUntil) return;
 
-            var rIdx = e.resultIndex;
-            var res = e.results[rIdx];
-            if (!res) return;
+            // Only ignore self-echo while browser TTS is actively speaking (capped short)
+            var isTtsSpeaking = ('speechSynthesis' in window && window.speechSynthesis.speaking);
+            if (isTtsSpeaking && Date.now() < ttsMuteMicUntil) return;
 
             var heardEl = document.getElementById('voiceHeardText');
-            var primaryTxt = (res[0] && res[0].transcript) ? res[0].transcript.trim() : '';
-            if (heardEl && primaryTxt) {
-                heardEl.textContent = '🎙️ "' + primaryTxt + '"';
+            var latestPrimary = '';
+            var matched = null;
+
+            // Scan from newest result backwards so we never miss a command on Android Chrome
+            for (var rIdx = e.results.length - 1; rIdx >= e.resultIndex; rIdx--) {
+                var res = e.results[rIdx];
+                if (!res) continue;
+                if (!latestPrimary && res[0] && res[0].transcript) {
+                    latestPrimary = res[0].transcript.trim();
+                }
+                for (var a = 0; a < res.length; a++) {
+                    var altTxt = res[a] ? res[a].transcript : '';
+                    var m = parseVoiceCricketCommand(altTxt);
+                    if (m) {
+                        matched = m;
+                        latestPrimary = altTxt.trim();
+                        break;
+                    }
+                }
+                if (matched) break;
             }
 
-            if (rIdx === voiceLastResultIdx) return;
-
-            var matched = null;
-            for (var a = 0; a < res.length; a++) {
-                var altTxt = res[a] ? res[a].transcript : '';
-                matched = parseVoiceCricketCommand(altTxt);
-                if (matched) break;
+            if (heardEl && latestPrimary) {
+                heardEl.textContent = '🎙️ "' + latestPrimary + '"';
             }
 
             if (matched) {
                 var now = Date.now();
-                if (now - voiceLastActionTime < 620) return;
+                // Cooldown guard prevents double-scoring the same utterance
+                if (now - voiceLastActionTime < 1100) return;
                 voiceLastActionTime = now;
-                voiceLastResultIdx = rIdx;
-                if (heardEl) heardEl.textContent = '🎙️ "' + primaryTxt + '" → ' + matched.label;
+                voiceLastMatchedPhrase = latestPrimary;
+                if (heardEl) heardEl.textContent = '🎙️ "' + latestPrimary + '" → ' + matched.label;
+
+                // Stop current utterance cleanly so next ball starts fresh immediately
+                try { recognition.abort(); } catch (err) {}
                 executeVoiceCricketCommand(matched);
             }
         };
 
         recognition.onerror = function(err) {
+            voiceIsStarting = false;
             var code = err ? err.error : '';
+            var hEl = document.getElementById('voiceHeardText');
             if (code === 'not-allowed' || code === 'service-not-allowed') {
                 stopVoiceScoringCleanly();
-                showToast('⚠️ Allow Microphone permission to use Voice Scoring');
+                showToast('⚠️ Allow Microphone permission in Chrome settings');
                 return;
             }
-            if (code === 'language-not-supported' && voiceLangFallbackIdx < voiceFallbackLangs.length - 1) {
-                voiceLangFallbackIdx++;
+            if (code === 'audio-capture') {
+                if (hEl) hEl.textContent = '⚠️ Mic busy — retrying...';
+            }
+            if (code === 'language-not-supported' && voiceScoringLang === 'si-LK') {
+                voiceScoringLang = 'en-IN';
+                updateVoiceLangButtonUI();
+                showToast('ℹ️ Switched to English/Singlish voice mode');
+            }
+            if (code !== 'no-speech' && code !== 'aborted') {
+                voiceConsecutiveErrors++;
             }
         };
 
         recognition.onend = function() {
+            voiceIsStarting = false;
             if (voiceScoringActive && matchActive) {
-                voiceRestartTimer = setTimeout(startRecognizerLoop, 100);
+                var delay = voiceConsecutiveErrors > 2 ? 600 : 120;
+                voiceRestartTimer = setTimeout(startRecognizerLoop, delay);
             } else if (!matchActive) {
                 stopVoiceScoringCleanly();
             }
         };
 
-        try { recognition.start(); } catch (e) {}
+        try {
+            recognition.start();
+        } catch (e) {
+            voiceIsStarting = false;
+            if (voiceScoringActive && matchActive) {
+                voiceRestartTimer = setTimeout(startRecognizerLoop, 300);
+            }
+        }
     }
 
     voiceScoringActive = true;
-    btn.textContent = '🎙️ LIVE';
-    btn.classList.add('voice-listening-active');
+    if (btn) {
+        btn.textContent = '● VOICE LIVE';
+        btn.classList.add('voice-listening-active');
+    }
     startRecognizerLoop();
-    showToast('🎙️ Auto Voice Engine Active! Speak naturally in Sinhala or English');
+    showToast('🎙️ Voice Scoring Active (' + (voiceScoringLang === 'si-LK' ? 'Sinhala + English' : 'English / Singlish') + ')');
 }
 
 var deferredPrompt = null;
@@ -5385,7 +5451,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v16.1';
+var APP_BUILD_VERSION = 'v17.1';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
