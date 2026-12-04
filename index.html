@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=19.0">
+<link rel="stylesheet" href="style.css?v=20.0">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -63,6 +63,8 @@
         </div>
       </div>
     </div>
+    <!-- Live TV Multi-Room Switcher Bar -->
+    <div id="specMultiRoomSwitcher" class="spec-room-switcher" style="display:none"></div>
     <div id="tvSpecLiveBody">
       <div class="glass" style="text-align:center;padding:30px">⏳ Connecting to Live Broadcast...</div>
     </div>
@@ -147,6 +149,9 @@
     <div id="publicHubLiveContent"></div>
     <div id="publicHubHistoryContent" style="display:none"></div>
   </div>
+
+  <!-- Active Series Tracker Card (Best-of-3 / Best-of-5) -->
+  <div id="activeSeriesTrackerCard" class="glass flagship-card series-tracker-card" style="display:none"></div>
 
   <!-- Setup Clash Card -->
   <div class="glass flagship-card flagship-setup-card">
@@ -273,6 +278,28 @@
       </div>
     </div>
 
+    <!-- Series Format & Gully / Street Cricket Rules Toggles -->
+    <div class="gully-rules-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <span class="flagship-eyebrow" style="margin:0">SERIES &amp; GULLY RULES</span>
+        <select id="setupSeriesFormat" style="width:auto;padding:4px 8px;font-size:9px;margin:0;border-color:var(--border-hi)">
+          <option value="1" selected>Single Match</option>
+          <option value="3">Best of 3 Series</option>
+          <option value="5">Best of 5 Series</option>
+        </select>
+      </div>
+      <div class="gully-rules-grid">
+        <label class="gully-rule-chip"><input type="checkbox" id="ruleWideRun" checked onchange="saveGullyRulesFromUI()"><span>Wide +1 Run</span></label>
+        <label class="gully-rule-chip"><input type="checkbox" id="ruleNbRun" checked onchange="saveGullyRulesFromUI()"><span>No-Ball +1 Run</span></label>
+        <label class="gully-rule-chip"><input type="checkbox" id="ruleFreeHit" checked onchange="saveGullyRulesFromUI()"><span>Free Hit on NB</span></label>
+        <label class="gully-rule-chip"><input type="checkbox" id="ruleLastMan" onchange="saveGullyRulesFromUI()"><span>Last-Man Standing</span></label>
+      </div>
+      <label class="gully-flip-row" id="seriesFlipRowWrap" style="display:none">
+        <input type="checkbox" id="ruleSeriesFlipSides" checked>
+        <span>Flip batting/bowling sides every match in series</span>
+      </label>
+    </div>
+
     <button type="button" class="btn gold flagship-primary-cta" style="width:100%;margin-top:12px" onclick="startSetupMatch()">START CLASH →</button>
   </div>
 
@@ -380,6 +407,19 @@
       <div class="h2h-bar-track" style="height:6px">
         <div id="winPredBarA" style="width:50%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width 0.35s ease"></div>
         <div id="winPredBarB" style="width:50%;background:var(--cyan);transition:width 0.35s ease"></div>
+      </div>
+    </div>
+
+    <!-- Host Real-Time Spectator Poll Bar -->
+    <div id="hostLivePollBox" class="host-poll-strip" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:7.5px;font-weight:900;margin-bottom:3px">
+        <span id="hostPollTeamA" style="color:var(--gold)">TEAM A 50%</span>
+        <span id="hostPollCount" style="color:var(--muted);letter-spacing:0.7px">FAN POLL • 0 VOTES</span>
+        <span id="hostPollTeamB" style="color:var(--cyan)">TEAM B 50%</span>
+      </div>
+      <div class="h2h-bar-track" style="height:5px">
+        <div id="hostPollBarA" style="width:50%;background:var(--gold);transition:width 0.35s ease"></div>
+        <div id="hostPollBarB" style="width:50%;background:var(--cyan);transition:width 0.35s ease"></div>
       </div>
     </div>
 
@@ -722,7 +762,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v19.0</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v20.0</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -1159,8 +1199,23 @@
   </div>
 </div>
 
+<!-- Auto Super-Over Cinematic Tie-Breaker Overlay -->
+<div id="autoSuperOverOverlay" class="auto-so-overlay" style="display:none">
+  <div class="auto-so-card">
+    <div class="auto-so-bolt">⚡</div>
+    <div class="flagship-eyebrow" style="color:#fde68a;letter-spacing:2px">SCORES LEVEL • TIE-BREAKER</div>
+    <h2 class="auto-so-title">MATCH TIED!</h2>
+    <div id="autoSoSubText" class="auto-so-sub">Launching 1-Over Super Over Eliminator...</div>
+    <div id="autoSoCountdown" class="auto-so-countdown">3</div>
+    <div style="display:flex;gap:8px;justify-content:center;margin-top:14px">
+      <button type="button" class="btn gold uniform-btn" style="padding:10px 18px" onclick="launchAutoSuperOverNow()">⚡ LAUNCH NOW</button>
+      <button type="button" class="btn light uniform-btn" style="padding:10px 14px" onclick="cancelAutoSuperOver()">CANCEL</button>
+    </div>
+  </div>
+</div>
+
 <div id="toastContainer"></div>
 
-<script src="script.js?v=19.0"></script>
+<script src="script.js?v=20.0"></script>
 </body>
 </html>

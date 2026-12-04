@@ -439,6 +439,7 @@ function playWicketShatter(ctx) {
 }
 
 function playSFX(type) {
+    if (typeof sfxMuteMicUntil !== 'undefined') sfxMuteMicUntil = Date.now() + 380;
     if (!settings.sfx) return;
     runWithAudioCtx(function(ctx) {
         var out = getSfxOutNode(ctx);
@@ -2220,7 +2221,7 @@ function startSetupMatch() {
         teamAName = p1.name; teamBName = p2.name;
         teamA = [createMatchPlayerObj(p1)]; teamB = [createMatchPlayerObj(p2)];
     } else if (matchMode === 'team') {
-        teamWicketRule = document.getElementById('teamWicketRuleSelect').value;
+        teamWicketRule = (gullyRules && gullyRules.lastManStanding) ? 'all_out' : document.getElementById('teamWicketRuleSelect').value;
         teamAName = document.getElementById('setupTeamAName').value.trim() || 'Team A';
         teamBName = document.getElementById('setupTeamBName').value.trim() || 'Team B';
         var aIdxs = Array.from(document.querySelectorAll('.teamA-cb:checked')).map(function(cb) { return parseInt(cb.value); });
@@ -2240,6 +2241,7 @@ function startSetupMatch() {
         teamAName = 'Solo Free-For-All'; teamBName = fIdxs.length + ' Players';
     }
     isSuperOver = false;
+    maybeInitSeriesFromSetup();
     document.getElementById('broadcastModePromptModal').classList.add('open');
 }
 
@@ -2465,9 +2467,10 @@ function extraWd() {
     if (!matchActive || !battingTeam[cur] || !bowlingTeam[curBowler]) return;
     pushUndoSnapshot();
     var batter = battingTeam[cur], bowler = bowlingTeam[curBowler];
-    widesCount += 1; bowler.runsConceded += 1; partnershipRuns += 1; overRuns += 1;
-    currOver.push('WD');
-    allBalls.push({ label: 'WD', runs: 1, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
+    var addRun = (gullyRules && gullyRules.wideRun === false) ? 0 : 1;
+    widesCount += addRun; bowler.runsConceded += addRun; partnershipRuns += addRun; overRuns += addRun;
+    currOver.push(addRun ? 'WD' : 'WD0');
+    allBalls.push({ label: 'WD', runs: addRun, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('dot'); speakCommentary(pickRandomCommentary('wd'));
     checkPostBallProgress(true);
 }
@@ -2476,10 +2479,12 @@ function extraNoBall() {
     if (!matchActive || !battingTeam[cur] || !bowlingTeam[curBowler]) return;
     pushUndoSnapshot();
     var batter = battingTeam[cur], bowler = bowlingTeam[curBowler];
-    noBallsCount += 1; bowler.runsConceded += 1; partnershipRuns += 1; overRuns += 1;
-    isFreeHit = true;
-    currOver.push('NB');
-    allBalls.push({ label: 'NB', runs: 1, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
+    var addRun = (gullyRules && gullyRules.nbRun === false) ? 0 : 1;
+    var allowFH = (gullyRules && gullyRules.freeHit === false) ? false : true;
+    noBallsCount += addRun; bowler.runsConceded += addRun; partnershipRuns += addRun; overRuns += addRun;
+    if (allowFH) isFreeHit = true;
+    currOver.push(addRun ? 'NB' : 'NB0');
+    allBalls.push({ label: 'NB', runs: addRun, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('siren'); speakCommentary(pickRandomCommentary('nb'));
     checkPostBallProgress(true);
 }
@@ -2777,9 +2782,7 @@ function finalizePublicBroadcastMatch(record, privacy, roomCode) {
 function finishFullMatch() {
     var inn2Runs = getTotalRuns(), inn2Balls = getLegalBallsCount(), inn2OversStr = formatOvers(inn2Balls);
     if (inn2Runs === innings1.runs && !isSuperOver) {
-        document.getElementById('superOverModalTitle').textContent = 'MATCH TIED!';
-        document.getElementById('superOverModalSub').textContent = 'Scores are level! Start the 1-Over Super Over Eliminator!';
-        document.getElementById('superOverModal').classList.add('open');
+        triggerAutoSuperOverCinema(innings1.runs);
         return;
     }
     matchActive = false;
@@ -2819,6 +2822,10 @@ function finishFullMatch() {
     if (activeLeagueMatchMeta) {
         recordLeagueFixtureResult(activeLeagueMatchMeta.leagueId, activeLeagueMatchMeta.fixtureId, record);
         activeLeagueMatchMeta = null;
+    }
+    if (activeSeriesMatchPending && activeSeriesData) {
+        recordSeriesMatchResult(record);
+        activeSeriesMatchPending = false;
     }
 
     record = sanitizeMatchRecordForStorage(record);
@@ -2922,6 +2929,8 @@ function openPostMatchSummaryModal(idx) {
     document.getElementById('postMatchSummaryModal').classList.add('open');
     bindSpecularTiltCards();
     loadSavedSquadPresets();
+    loadGullyRulesUI();
+    loadActiveSeriesData();
     launchConfetti(26);
 }
 function closePostMatchSummaryModal() { document.getElementById('postMatchSummaryModal').classList.remove('open'); }
@@ -4843,9 +4852,10 @@ function renderLeagues() {
         var champBanner = lg.champion ? ('<div class="champ-ribbon-stage"><div class="champ-ribbon-badge">🏆 TOURNAMENT CHAMPION</div><div class="champ-name-hero"><span class="champ-crown-anim">👑</span> ' + lg.champion.toUpperCase() + ' <span class="champ-crown-anim">🏆</span></div></div>' + awardsHtml) : '';
 
         var activeLgView = leagueViewModes[lg.id] || (lg.type === 'knockout' ? 'bracket' : 'table');
-        var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">' +
-            '<button type="button" class="btn light ' + (activeLgView === 'table' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'table\')">📊 TABLE &amp; FIXTURES</button>' +
-            '<button type="button" class="btn light ' + (activeLgView === 'bracket' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'bracket\')">🌿 BRACKET TREE</button></div>';
+        var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:8px">' +
+            '<button type="button" class="btn light ' + (activeLgView === 'table' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'table\')">📊 TABLE</button>' +
+            '<button type="button" class="btn light ' + (activeLgView === 'bracket' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'bracket\')">🌿 BRACKET</button>' +
+            '<button type="button" class="btn gold" style="padding:6px 9px;font-size:9px" onclick="exportLeaguePosterPNG(\'' + lg.id + '\')" title="Export Tournament Poster PNG">🖼️ PNG</button></div>';
 
         var tableViewBody =
             '<div style="font-size:9px;font-weight:900;color:var(--cyan);margin-bottom:4px">📊 POINTS TABLE (WITH NRR)</div>' +
@@ -5212,6 +5222,7 @@ function startHostingRoom(silent) {
     syncSpectatorHostPanelUI();
     pushLiveRoomUpdate(false);
     startRoomReactionsListener(hostRoomCode);
+    startLivePollListener(hostRoomCode, 'host');
     if (!silent) showToast('📡 Room #' + hostRoomCode + ' Ready!');
 }
 
@@ -5333,8 +5344,11 @@ function openFullSpectatorScreen(code, strictMode) {
     if (dock) dock.style.display = 'flex';
     closeSpectatorHub();
     startRoomReactionsListener(code);
+    startLivePollListener(code, 'spectator');
+    loadSpectatorMultiRoomSwitcher(code);
     if (!database) return;
     if (fullSpectatorRoomRef) fullSpectatorRoomRef.off();
+    stopLivePollListener();
     fullSpectatorRoomRef = database.ref('live_rooms/' + code);
     fullSpectatorRoomRef.on('value', function(snap) {
         var r = snap.val();
@@ -5386,7 +5400,7 @@ function openFullSpectatorScreen(code, strictMode) {
             : '<div class="glass" style="text-align:center;padding:20px;font-size:10px;color:var(--muted)">Live scorecard syncs automatically on the next ball...</div>';
 
         document.getElementById('tvSpecLiveBody').innerHTML = specTabsHtml +
-            '<div id="specLivePane" style="display:' + (liveTabActive ? 'block' : 'none') + '">' + liveViewHtml + '</div>' +
+            '<div id="specLivePane" style="display:' + (liveTabActive ? 'block' : 'none') + '">' + liveViewHtml + buildSpectatorPollCardHTML(code, r.teamA, r.teamB) + '</div>' +
             '<div id="specScorecardPane" style="display:' + (!liveTabActive ? 'block' : 'none') + '">' + specScorecardHtml + '</div>';
     });
 }
@@ -5819,42 +5833,31 @@ function openBallEdit() {
 }
 function closeBallEdit() { document.getElementById('ballEditModal').classList.remove('open'); }
 
-/* ================== ULTRA-SENSITIVE VOICE SCORING ENGINE (ANDROID & MOBILE FIXED • v17.1) ================== */
+/* ================== ULTRA-SENSITIVE NOISE-CANCELLED VOICE SCORING ENGINE (v20.0) ================== */
 var voiceLastActionTime = 0;
-var voiceLastMatchedPhrase = '';
 var ttsMuteMicUntil = 0;
-var voiceScoringLang = localStorage.getItem('cc_voice_lang') || 'si-LK';
+var sfxMuteMicUntil = 0;
+var voiceScoringLang = 'si-LK';
 var voiceRestartTimer = null;
 var voiceIsStarting = false;
 var voiceConsecutiveErrors = 0;
 
-function updateVoiceLangButtonUI() {
-    var lBtn = document.getElementById('voiceLangBtn');
-    if (lBtn) {
-        lBtn.textContent = (voiceScoringLang === 'si-LK') ? 'SI' : 'EN';
-    }
-}
-
-function toggleVoiceScoringLang() {
-    voiceScoringLang = (voiceScoringLang === 'si-LK') ? 'en-IN' : 'si-LK';
-    try { localStorage.setItem('cc_voice_lang', voiceScoringLang); } catch (e) {}
-    updateVoiceLangButtonUI();
-    showToast(voiceScoringLang === 'si-LK' ? '🎙️ Voice Mode: Sinhala + English (SI)' : '🎙️ Voice Mode: English / Singlish (EN)');
-    if (voiceScoringActive && matchActive) {
-        // Restart recognizer immediately with the newly selected language
-        if (voiceRestartTimer) { clearTimeout(voiceRestartTimer); voiceRestartTimer = null; }
-        if (recognition) {
-            try { recognition.abort(); } catch (e) {}
-        }
-    }
-}
-
-function parseVoiceCricketCommand(rawTranscript) {
+function parseVoiceCricketCommand(rawTranscript, confidence) {
     var cmd = (rawTranscript || '').toLowerCase().trim();
     if (!cmd) return null;
 
     var clean = cmd.replace(/[.,!?'"\-_/]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (!clean) return null;
+
+    // NOISE GATE 1: Reject long background crowd/conversation chatter (> 4 words)
+    var words = clean.split(' ').filter(Boolean);
+    var hasMultiCricketPhrase = /(නෝ\s*බෝල්|නො\s*බෝල්|ෆ්‍රී\s*හිට්|රන්\s*අවුට්|වයිඩ්\s*බෝල්|ලකුණු\s*නෑ|\bno\s*ball\b|\bfree\s*hit\b|\brun\s*out\b|\bdot\s*ball\b|\bwide\s*ball\b|\bno\s*run\b)/.test(clean);
+    if (words.length > 4 && !hasMultiCricketPhrase) return null;
+
+    // NOISE GATE 2: Reject low-confidence ambient noise (< 0.38) on multi-word snippets
+    if (typeof confidence === 'number' && confidence > 0 && confidence < 0.38 && words.length > 2 && !hasMultiCricketPhrase) {
+        return null;
+    }
 
     // PRIORITY 1: Multi-word & Special Commands FIRST
     if (/(නෝ\s*බෝල්|නොබෝල්|නෝබෝල්|නො\s*බෝල්|ෆ්‍රී\s*හිට්|ෆ්‍රීහිට්|\bno\s*ball\b|\bnoball\b|\bno\s*bowl\b|\bnoble\b|\bfree\s*hit\b|\bfreehit\b)/.test(clean)) {
@@ -5934,12 +5937,10 @@ function toggleVoiceScoring() {
         return;
     }
 
-    // Cancel any ongoing TTS commentary immediately so mic isn't blocked on start
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     ttsMuteMicUntil = 0;
+    sfxMuteMicUntil = 0;
     voiceConsecutiveErrors = 0;
-    voiceLastMatchedPhrase = '';
-    updateVoiceLangButtonUI();
 
     function startRecognizerLoop() {
         if (!voiceScoringActive || !matchActive || voiceIsStarting) return;
@@ -5947,38 +5948,35 @@ function toggleVoiceScoring() {
 
         var heardEl = document.getElementById('voiceHeardText');
         if (heardEl && !heardEl.textContent) {
-            heardEl.textContent = '🎙️ Listening (' + (voiceScoringLang === 'si-LK' ? 'SI' : 'EN') + ')...';
+            heardEl.textContent = '🎙️ Noise-Filtered Mic Active...';
         }
 
-        // NOTE: Do NOT call getUserMedia() concurrently — on Android Chrome holding a MediaStream
-        // locks the hardware mic and causes SpeechRecognition to receive silence!
         recognition = new SR();
-        recognition.continuous = false;    // Single-utterance fast-restart mode works 10x better on Android Chrome & soft speech!
-        recognition.interimResults = true; // Instant low-latency trigger even on soft whispers
-        recognition.maxAlternatives = 10;  // Scan top 10 phonetic candidates
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 10;
         recognition.lang = voiceScoringLang || 'si-LK';
 
         recognition.onstart = function() {
             voiceIsStarting = false;
             voiceConsecutiveErrors = 0;
             var hEl = document.getElementById('voiceHeardText');
-            if (hEl && (!hEl.textContent || hEl.textContent.indexOf('Listening') !== -1)) {
-                hEl.textContent = '🎙️ Listening (' + (voiceScoringLang === 'si-LK' ? 'SI' : 'EN') + ')...';
+            if (hEl && (!hEl.textContent || hEl.textContent.indexOf('Mic Active') !== -1 || hEl.textContent.indexOf('Listening') !== -1)) {
+                hEl.textContent = '🎙️ Noise-Filtered Mic Active...';
             }
         };
 
         recognition.onresult = function(e) {
             if (!voiceScoringActive || !matchActive) return;
 
-            // Only ignore self-echo while browser TTS is actively speaking (capped short)
+            var nowMs = Date.now();
             var isTtsSpeaking = ('speechSynthesis' in window && window.speechSynthesis.speaking);
-            if (isTtsSpeaking && Date.now() < ttsMuteMicUntil) return;
+            if ((isTtsSpeaking && nowMs < ttsMuteMicUntil) || nowMs < sfxMuteMicUntil) return;
 
             var heardEl = document.getElementById('voiceHeardText');
             var latestPrimary = '';
             var matched = null;
 
-            // Scan from newest result backwards so we never miss a command on Android Chrome
             for (var rIdx = e.results.length - 1; rIdx >= e.resultIndex; rIdx--) {
                 var res = e.results[rIdx];
                 if (!res) continue;
@@ -5986,11 +5984,12 @@ function toggleVoiceScoring() {
                     latestPrimary = res[0].transcript.trim();
                 }
                 for (var a = 0; a < res.length; a++) {
-                    var altTxt = res[a] ? res[a].transcript : '';
-                    var m = parseVoiceCricketCommand(altTxt);
+                    var alt = res[a];
+                    if (!alt || !alt.transcript) continue;
+                    var m = parseVoiceCricketCommand(alt.transcript, alt.confidence);
                     if (m) {
                         matched = m;
-                        latestPrimary = altTxt.trim();
+                        latestPrimary = alt.transcript.trim();
                         break;
                     }
                 }
@@ -6002,14 +6001,9 @@ function toggleVoiceScoring() {
             }
 
             if (matched) {
-                var now = Date.now();
-                // Cooldown guard prevents double-scoring the same utterance
-                if (now - voiceLastActionTime < 1100) return;
-                voiceLastActionTime = now;
-                voiceLastMatchedPhrase = latestPrimary;
+                if (nowMs - voiceLastActionTime < 1050) return;
+                voiceLastActionTime = nowMs;
                 if (heardEl) heardEl.textContent = '🎙️ "' + latestPrimary + '" → ' + matched.label;
-
-                // Stop current utterance cleanly so next ball starts fresh immediately
                 try { recognition.abort(); } catch (err) {}
                 executeVoiceCricketCommand(matched);
             }
@@ -6024,23 +6018,17 @@ function toggleVoiceScoring() {
                 showToast('⚠️ Allow Microphone permission in Chrome settings');
                 return;
             }
-            if (code === 'audio-capture') {
-                if (hEl) hEl.textContent = '⚠️ Mic busy — retrying...';
-            }
+            if (code === 'audio-capture' && hEl) hEl.textContent = '⚠️ Mic busy — retrying...';
             if (code === 'language-not-supported' && voiceScoringLang === 'si-LK') {
                 voiceScoringLang = 'en-IN';
-                updateVoiceLangButtonUI();
-                showToast('ℹ️ Switched to English/Singlish voice mode');
             }
-            if (code !== 'no-speech' && code !== 'aborted') {
-                voiceConsecutiveErrors++;
-            }
+            if (code !== 'no-speech' && code !== 'aborted') voiceConsecutiveErrors++;
         };
 
         recognition.onend = function() {
             voiceIsStarting = false;
             if (voiceScoringActive && matchActive) {
-                var delay = voiceConsecutiveErrors > 2 ? 600 : 120;
+                var delay = voiceConsecutiveErrors > 2 ? 550 : 110;
                 voiceRestartTimer = setTimeout(startRecognizerLoop, delay);
             } else if (!matchActive) {
                 stopVoiceScoringCleanly();
@@ -6052,7 +6040,7 @@ function toggleVoiceScoring() {
         } catch (e) {
             voiceIsStarting = false;
             if (voiceScoringActive && matchActive) {
-                voiceRestartTimer = setTimeout(startRecognizerLoop, 300);
+                voiceRestartTimer = setTimeout(startRecognizerLoop, 280);
             }
         }
     }
@@ -6063,7 +6051,7 @@ function toggleVoiceScoring() {
         btn.classList.add('voice-listening-active');
     }
     startRecognizerLoop();
-    showToast('🎙️ Voice Scoring Active (' + (voiceScoringLang === 'si-LK' ? 'Sinhala + English' : 'English / Singlish') + ')');
+    showToast('🎙️ Noise-Filtered Auto Voice Active (Sinhala + English)');
 }
 
 var deferredPrompt = null;
@@ -6155,7 +6143,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v19.0';
+var APP_BUILD_VERSION = 'v20.0';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -7146,6 +7134,622 @@ function applyDraftedTeamsToSetup() {
     setTeamSetupSelectionByNames('B', tB, null, namesB);
     closeTeamDrafterModal();
     showToast('✅ Drafted Squads Applied to Match Setup!');
+}
+
+
+/* ==========================================================================
+   V20 ULTIMATE PRO ENGINES
+   1. Gully / Street Cricket Rules Manager
+   2. Series / Best-of-3 / Best-of-5 Clash Mode (Series Tracker)
+   3. Live Spectator Prediction Poll ("Who Wins?") — Spectator + Host Sync
+   4. Live TV Multi-Room Switcher Bar
+   5. Auto Super-Over Cinematic Tie-Breaker Overlay
+   6. Tournament Points Table & Bracket HD Poster (PNG Export)
+   ========================================================================== */
+
+var gullyRules = { wideRun: true, nbRun: true, freeHit: true, lastManStanding: false };
+
+function loadGullyRulesUI() {
+    try {
+        var raw = localStorage.getItem('cc_gully_rules_v20');
+        if (raw) gullyRules = Object.assign(gullyRules, JSON.parse(raw) || {});
+    } catch (e) {}
+    var elW = document.getElementById('ruleWideRun');
+    var elN = document.getElementById('ruleNbRun');
+    var elF = document.getElementById('ruleFreeHit');
+    var elL = document.getElementById('ruleLastMan');
+    if (elW) elW.checked = gullyRules.wideRun !== false;
+    if (elN) elN.checked = gullyRules.nbRun !== false;
+    if (elF) elF.checked = gullyRules.freeHit !== false;
+    if (elL) elL.checked = !!gullyRules.lastManStanding;
+
+    var serSel = document.getElementById('setupSeriesFormat');
+    if (serSel && !serSel.getAttribute('data-bound')) {
+        serSel.setAttribute('data-bound', '1');
+        serSel.addEventListener('change', function() {
+            var wrap = document.getElementById('seriesFlipRowWrap');
+            if (wrap) wrap.style.display = (parseInt(serSel.value, 10) > 1) ? 'flex' : 'none';
+        });
+    }
+}
+
+function saveGullyRulesFromUI() {
+    var elW = document.getElementById('ruleWideRun');
+    var elN = document.getElementById('ruleNbRun');
+    var elF = document.getElementById('ruleFreeHit');
+    var elL = document.getElementById('ruleLastMan');
+    gullyRules = {
+        wideRun: elW ? !!elW.checked : true,
+        nbRun: elN ? !!elN.checked : true,
+        freeHit: elF ? !!elF.checked : true,
+        lastManStanding: elL ? !!elL.checked : false
+    };
+    safeLocalStorageSet('cc_gully_rules_v20', JSON.stringify(gullyRules));
+}
+
+var activeSeriesData = null;
+var activeSeriesMatchPending = false;
+
+function loadActiveSeriesData() {
+    try {
+        var raw = localStorage.getItem('cc_active_series_v20');
+        activeSeriesData = raw ? JSON.parse(raw) : null;
+    } catch (e) { activeSeriesData = null; }
+    renderActiveSeriesCard();
+}
+
+function persistActiveSeriesData() {
+    if (activeSeriesData) safeLocalStorageSet('cc_active_series_v20', JSON.stringify(activeSeriesData));
+    else { try { localStorage.removeItem('cc_active_series_v20'); } catch (e) {} }
+}
+
+function maybeInitSeriesFromSetup() {
+    var serEl = document.getElementById('setupSeriesFormat');
+    var totalM = serEl ? (parseInt(serEl.value, 10) || 1) : 1;
+    if (totalM <= 1 || matchMode === 'ffa') {
+        activeSeriesMatchPending = false;
+        return;
+    }
+    var flipEl = document.getElementById('ruleSeriesFlipSides');
+    activeSeriesData = {
+        id: 'ser_' + Date.now(),
+        bestOf: totalM,
+        mode: matchMode,
+        overs: maxOvers,
+        flipSides: flipEl ? !!flipEl.checked : true,
+        teamA: teamAName,
+        teamB: teamBName,
+        teamANames: teamA.map(function(p) { return p.name; }),
+        teamBNames: teamB.map(function(p) { return p.name; }),
+        winsA: 0,
+        winsB: 0,
+        ties: 0,
+        matches: [],
+        clinchedBy: '',
+        completed: false
+    };
+    activeSeriesMatchPending = true;
+    persistActiveSeriesData();
+    if (serEl) serEl.value = '1';
+    var wrap = document.getElementById('seriesFlipRowWrap');
+    if (wrap) wrap.style.display = 'none';
+}
+
+function recordSeriesMatchResult(rec) {
+    if (!activeSeriesData || !rec) return;
+    var s = activeSeriesData;
+    var w = (rec.winner || '');
+    if (w.indexOf(s.teamA) === 0) s.winsA++;
+    else if (w.indexOf(s.teamB) === 0) s.winsB++;
+    else s.ties++;
+
+    s.matches.push({
+        matchNum: s.matches.length + 1,
+        recId: rec.id,
+        winner: rec.winner,
+        scoreA: (rec.teamA === s.teamA) ? rec.inn1Score : rec.inn2Score,
+        scoreB: (rec.teamA === s.teamA) ? rec.inn2Score : rec.inn1Score,
+        mvpName: rec.mvp ? rec.mvp.name : '-'
+    });
+
+    var clinchTarget = Math.floor(s.bestOf / 2) + 1;
+    if (!s.clinchedBy) {
+        if (s.winsA >= clinchTarget) {
+            s.clinchedBy = s.teamA;
+            showToast('🏆 SERIES CLINCHED BY ' + s.teamA.toUpperCase() + ' (' + s.winsA + '-' + s.winsB + ')!');
+        } else if (s.winsB >= clinchTarget) {
+            s.clinchedBy = s.teamB;
+            showToast('🏆 SERIES CLINCHED BY ' + s.teamB.toUpperCase() + ' (' + s.winsB + '-' + s.winsA + ')!');
+        }
+    }
+    if (s.matches.length >= s.bestOf) {
+        s.completed = true;
+    }
+    persistActiveSeriesData();
+    renderActiveSeriesCard();
+}
+
+function computeSeriesLeaders(s) {
+    if (!s || !s.matches || !s.matches.length) return null;
+    var stats = {};
+    s.matches.forEach(function(sm) {
+        var rec = matchHistory.find(function(x) { return x.id === sm.recId; });
+        if (!rec) return;
+        [rec.inn1Data, rec.inn2Data].forEach(function(inn) {
+            if (!inn) return;
+            (inn.batting || []).forEach(function(b) {
+                if (!stats[b.name]) stats[b.name] = { name: b.name, runs: 0, wkts: 0, pts: 0 };
+                stats[b.name].runs += (b.runs || 0);
+                stats[b.name].pts += (b.runs || 0) + (b.sixes || 0) * 2 + (b.fours || 0);
+            });
+            (inn.bowling || []).forEach(function(bw) {
+                if (!stats[bw.name]) stats[bw.name] = { name: bw.name, runs: 0, wkts: 0, pts: 0 };
+                stats[bw.name].wkts += (bw.wicketsTaken || 0);
+                stats[bw.name].pts += (bw.wicketsTaken || 0) * 22;
+            });
+        });
+    });
+    var arr = Object.keys(stats).map(function(k) { return stats[k]; });
+    if (!arr.length) return null;
+    var mvp = arr.slice().sort(function(a, b) { return b.pts - a.pts; })[0];
+    var topBat = arr.slice().sort(function(a, b) { return b.runs - a.runs; })[0];
+    var topBowl = arr.slice().sort(function(a, b) { return b.wkts - a.wkts; })[0];
+    return { mvp: mvp, topBat: topBat, topBowl: topBowl };
+}
+
+function openSeriesMatchScorecard(recId) {
+    var idx = matchHistory.findIndex(function(x) { return x.id === recId; });
+    if (idx !== -1) openScorecard(idx);
+    else showToast('ℹ️ Scorecard not found in local archive');
+}
+
+function playNextSeriesMatch() {
+    if (!activeSeriesData) return;
+    var s = activeSeriesData;
+    if (s.matches.length >= s.bestOf) return showToast('🏆 Series already completed!');
+
+    var nextNum = s.matches.length + 1;
+    var flipNow = s.flipSides && (nextNum % 2 === 0);
+    var sideAName = flipNow ? s.teamB : s.teamA;
+    var sideBName = flipNow ? s.teamA : s.teamB;
+    var sideANames = flipNow ? s.teamBNames : s.teamANames;
+    var sideBNames = flipNow ? s.teamANames : s.teamBNames;
+
+    function resolveSquad(names) {
+        return (names || []).map(function(nm) {
+            var reg = players.find(function(x) { return (x.name || '').toLowerCase() === String(nm).toLowerCase(); });
+            return createMatchPlayerObj(reg || { name: nm, theme: '#e2be67', career: {} });
+        });
+    }
+
+    maxOvers = s.overs || 5;
+    matchMode = s.mode || '1v1';
+    activeLeagueMatchMeta = null;
+    isSuperOver = false;
+    teamAName = sideAName;
+    teamBName = sideBName;
+    teamA = resolveSquad(sideANames);
+    teamB = resolveSquad(sideBNames);
+    if (!teamA.length || !teamB.length) return showToast('⚠️ Could not rebuild series squads');
+
+    activeSeriesMatchPending = true;
+    document.getElementById('broadcastModePromptModal').classList.add('open');
+}
+
+function shareSeriesSummary() {
+    if (!activeSeriesData) return;
+    var s = activeSeriesData;
+    var ldr = computeSeriesLeaders(s);
+    var lines = [
+        '🏆 CRIC CLASH — BEST OF ' + s.bestOf + ' SERIES',
+        s.teamA + '  ' + s.winsA + ' - ' + s.winsB + '  ' + s.teamB,
+        s.clinchedBy ? ('👑 Winner: ' + s.clinchedBy) : ('Match ' + s.matches.length + ' of ' + s.bestOf)
+    ];
+    s.matches.forEach(function(m) {
+        lines.push('• M' + m.matchNum + ': ' + m.winner + ' (' + m.scoreA + ' vs ' + m.scoreB + ')');
+    });
+    if (ldr && ldr.mvp) {
+        lines.push('🏅 Series MVP: ' + ldr.mvp.name + ' (' + ldr.mvp.runs + 'R, ' + ldr.mvp.wkts + 'W)');
+    }
+    var txt = lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function() { showToast('📋 Series Summary Copied!'); }).catch(function() { showToast('📋 Copied!'); });
+    } else {
+        showToast('📋 ' + s.teamA + ' ' + s.winsA + '-' + s.winsB + ' ' + s.teamB);
+    }
+}
+
+function endActiveSeries() {
+    activeSeriesData = null;
+    activeSeriesMatchPending = false;
+    persistActiveSeriesData();
+    renderActiveSeriesCard();
+    showToast('✓ Series closed');
+}
+
+function renderActiveSeriesCard() {
+    var box = document.getElementById('activeSeriesTrackerCard');
+    if (!box) return;
+    if (!activeSeriesData) {
+        box.style.display = 'none';
+        return;
+    }
+    var s = activeSeriesData;
+    box.style.display = 'block';
+    var ldr = computeSeriesLeaders(s);
+    var statusText = s.completed
+        ? ('🏆 SERIES COMPLETE • ' + (s.clinchedBy ? (s.clinchedBy.toUpperCase() + ' WON') : 'DRAWN'))
+        : (s.clinchedBy ? ('👑 CLINCHED BY ' + s.clinchedBy.toUpperCase() + ' • DEAD RUBBER AVAILABLE') : ('MATCH ' + s.matches.length + ' / ' + s.bestOf + ' PLAYED'));
+
+    var pillsHtml = '';
+    for (var i = 1; i <= s.bestOf; i++) {
+        var played = s.matches[i - 1];
+        if (played) {
+            pillsHtml += '<button type="button" class="series-match-pill done" onclick="openSeriesMatchScorecard(\'' + played.recId + '\')">✓ M' + i + ': ' + played.winner.split(' ')[0] + '</button>';
+        } else {
+            pillsHtml += '<span class="series-match-pill">M' + i + ' PENDING</span>';
+        }
+    }
+
+    var leadersHtml = ldr ? ('<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:7px 0">' +
+        '<div class="stat-pill" style="padding:5px"><div style="font-size:7px;color:var(--gold)">SERIES MVP</div><div style="font-size:9.5px;font-weight:900">' + ldr.mvp.name + '</div></div>' +
+        '<div class="stat-pill" style="padding:5px"><div style="font-size:7px;color:var(--muted)">TOP RUNS</div><div style="font-size:9.5px;font-weight:900">' + ldr.topBat.name + ' (' + ldr.topBat.runs + ')</div></div>' +
+        '<div class="stat-pill" style="padding:5px"><div style="font-size:7px;color:var(--cyan)">TOP WKTS</div><div style="font-size:9.5px;font-weight:900">' + ldr.topBowl.name + ' (' + ldr.topBowl.wkts + ')</div></div></div>') : '';
+
+    var canPlayNext = s.matches.length < s.bestOf;
+    box.innerHTML =
+        '<div class="flagship-card-hdr" style="margin-bottom:4px">' +
+        '<div><div class="flagship-eyebrow">BEST OF ' + s.bestOf + ' SERIES TRACKER</div><div style="font-size:9px;font-weight:800;color:var(--emerald);margin-top:1px">' + statusText + '</div></div>' +
+        '<button type="button" class="btn light" style="padding:4px 8px;font-size:8px" onclick="endActiveSeries()">✕ END</button></div>' +
+        '<div class="series-scoreline-box">' +
+        '<div style="text-align:left;font-weight:900;font-size:11px;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + s.teamA + '</div>' +
+        '<div class="series-score-num">' + s.winsA + ' — ' + s.winsB + '</div>' +
+        '<div style="text-align:right;font-weight:900;font-size:11px;color:var(--cyan);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + s.teamB + '</div></div>' +
+        '<div class="series-match-pills">' + pillsHtml + '</div>' +
+        leadersHtml +
+        '<div style="display:grid;grid-template-columns:' + (canPlayNext ? '1.4fr 1fr' : '1fr') + ';gap:6px;margin-top:8px">' +
+        (canPlayNext ? '<button type="button" class="btn gold uniform-btn" onclick="playNextSeriesMatch()">▶ PLAY MATCH ' + (s.matches.length + 1) + '</button>' : '') +
+        '<button type="button" class="btn light uniform-btn" onclick="shareSeriesSummary()">📋 SHARE SERIES</button></div>';
+}
+
+var livePollRef = null;
+var latestLivePollState = { teamA: 0, teamB: 0 };
+
+function buildSpectatorPollCardHTML(code, tA, tB) {
+    var voted = '';
+    try { voted = localStorage.getItem('cc_poll_voted_' + code) || ''; } catch (e) {}
+    var cA = latestLivePollState.teamA || 0;
+    var cB = latestLivePollState.teamB || 0;
+    var tot = cA + cB;
+    var pA = tot > 0 ? Math.round((cA / tot) * 100) : 50;
+    var pB = tot > 0 ? (100 - pA) : 50;
+    var nA = (tA || 'TEAM A'), nB = (tB || 'TEAM B');
+
+    return '<div id="specPollCardBox" class="spec-poll-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        '<span class="flagship-eyebrow" style="margin:0">FAN PREDICTION POLL — WHO WINS?</span>' +
+        '<span id="specPollTotalLbl" style="font-size:8px;font-weight:900;color:var(--muted)">' + tot + ' VOTE' + (tot === 1 ? '' : 'S') + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:9px;font-weight:900;margin-top:7px">' +
+        '<span id="specPollPctA" style="color:var(--gold)">' + nA.toUpperCase() + ' ' + pA + '%</span>' +
+        '<span id="specPollPctB" style="color:var(--cyan)">' + nB.toUpperCase() + ' ' + pB + '%</span></div>' +
+        '<div class="h2h-bar-track" style="height:7px;margin-top:4px">' +
+        '<div id="specPollBarA" style="width:' + pA + '%;background:var(--gold);transition:width 0.35s ease"></div>' +
+        '<div id="specPollBarB" style="width:' + pB + '%;background:var(--cyan);transition:width 0.35s ease"></div></div>' +
+        '<div class="spec-poll-btn-grid">' +
+        '<button type="button" class="btn light spec-poll-vote-btn' + (voted === 'A' ? ' voted' : '') + '" onclick="castSpectatorPollVote(\'' + code + '\',\'A\')">' + (voted === 'A' ? '✓ ' : '') + nA + '</button>' +
+        '<button type="button" class="btn light spec-poll-vote-btn' + (voted === 'B' ? ' voted' : '') + '" onclick="castSpectatorPollVote(\'' + code + '\',\'B\')">' + (voted === 'B' ? '✓ ' : '') + nB + '</button>' +
+        '</div></div>';
+}
+
+function castSpectatorPollVote(code, side) {
+    if (!database || !code) return showToast('⚠️ Cloud connection required to vote');
+    var key = 'cc_poll_voted_' + code;
+    var prev = '';
+    try { prev = localStorage.getItem(key) || ''; } catch (e) {}
+    if (prev === side) return showToast('✓ Already voted for this side!');
+
+    var ref = database.ref('live_room_polls/' + code);
+    ref.transaction(function(cur) {
+        if (!cur) cur = { teamA: 0, teamB: 0 };
+        if (prev === 'A' && cur.teamA > 0) cur.teamA--;
+        if (prev === 'B' && cur.teamB > 0) cur.teamB--;
+        if (side === 'A') cur.teamA = (cur.teamA || 0) + 1;
+        else cur.teamB = (cur.teamB || 0) + 1;
+        return cur;
+    }, function(err, committed) {
+        if (!err && committed) {
+            try { localStorage.setItem(key, side); } catch (e) {}
+            showToast('🗳️ Vote Recorded!');
+        }
+    });
+}
+
+function startLivePollListener(code, role) {
+    stopLivePollListener();
+    if (!database || !code) return;
+    livePollRef = database.ref('live_room_polls/' + code);
+    livePollRef.on('value', function(snap) {
+        var v = snap.val() || { teamA: 0, teamB: 0 };
+        latestLivePollState = { teamA: v.teamA || 0, teamB: v.teamB || 0 };
+        var tot = latestLivePollState.teamA + latestLivePollState.teamB;
+        var pA = tot > 0 ? Math.round((latestLivePollState.teamA / tot) * 100) : 50;
+        var pB = tot > 0 ? (100 - pA) : 50;
+
+        var sTot = document.getElementById('specPollTotalLbl');
+        var sBarA = document.getElementById('specPollBarA');
+        var sBarB = document.getElementById('specPollBarB');
+        var sPctA = document.getElementById('specPollPctA');
+        var sPctB = document.getElementById('specPollPctB');
+        if (sTot) sTot.textContent = tot + ' VOTE' + (tot === 1 ? '' : 'S');
+        if (sBarA) sBarA.style.width = pA + '%';
+        if (sBarB) sBarB.style.width = pB + '%';
+        if (sPctA) sPctA.textContent = sPctA.textContent.replace(/\d+%$/, pA + '%');
+        if (sPctB) sPctB.textContent = sPctB.textContent.replace(/\d+%$/, pB + '%');
+
+        var hBox = document.getElementById('hostLivePollBox');
+        if (hBox && role === 'host') {
+            hBox.style.display = tot > 0 ? 'block' : 'none';
+            var hA = document.getElementById('hostPollTeamA');
+            var hB = document.getElementById('hostPollTeamB');
+            var hC = document.getElementById('hostPollCount');
+            var hbA = document.getElementById('hostPollBarA');
+            var hbB = document.getElementById('hostPollBarB');
+            if (hA) hA.textContent = (teamAName || 'TEAM A').toUpperCase() + ' ' + pA + '%';
+            if (hB) hB.textContent = (teamBName || 'TEAM B').toUpperCase() + ' ' + pB + '%';
+            if (hC) hC.textContent = 'FAN POLL • ' + tot + ' VOTE' + (tot === 1 ? '' : 'S');
+            if (hbA) hbA.style.width = pA + '%';
+            if (hbB) hbB.style.width = pB + '%';
+        }
+    });
+}
+
+function stopLivePollListener() {
+    if (livePollRef) {
+        try { livePollRef.off(); } catch (e) {}
+        livePollRef = null;
+    }
+    var hBox = document.getElementById('hostLivePollBox');
+    if (hBox) hBox.style.display = 'none';
+}
+
+function loadSpectatorMultiRoomSwitcher(currentCode) {
+    var bar = document.getElementById('specMultiRoomSwitcher');
+    if (!bar || !database) return;
+    var nowMs = Date.now();
+    database.ref('live_rooms').limitToLast(12).once('value', function(snap) {
+        var val = snap.val();
+        if (!val) { bar.style.display = 'none'; return; }
+        var pills = [];
+        Object.keys(val).forEach(function(k) {
+            var r = val[k];
+            if (!r || r.ended || r.aborted || r.privacy === 'private') return;
+            if (r.updatedAt && (nowMs - r.updatedAt) > 1000 * 60 * 60 * 3) return;
+            var isCur = (String(k) === String(currentCode));
+            pills.push('<button type="button" class="spec-room-pill' + (isCur ? ' active' : '') + '" onclick="openFullSpectatorScreen(\'' + k + '\',' + (isStrictSpectatorLinkMode ? 'true' : 'false') + ')">' +
+                '<span class="live-dot" style="width:5px;height:5px;background:' + (isCur ? '#0b0d14' : '#34d399') + '"></span>' +
+                '<span>' + (r.teamA || 'A') + ' vs ' + (r.teamB || 'B') + ' (' + (r.score || '0/0') + ')</span></button>');
+        });
+        if (pills.length >= 2) {
+            bar.style.display = 'flex';
+            bar.innerHTML = '<span style="font-size:7.5px;font-weight:900;color:var(--gold);letter-spacing:0.8px;flex-shrink:0">SWITCH TV:</span>' + pills.join('');
+        } else {
+            bar.style.display = 'none';
+        }
+    });
+}
+
+var autoSuperOverTimer = null;
+
+function triggerAutoSuperOverCinema(tiedRuns) {
+    var ov = document.getElementById('autoSuperOverOverlay');
+    var sub = document.getElementById('autoSoSubText');
+    var cnt = document.getElementById('autoSoCountdown');
+    if (!ov) { startSuperOver(); return; }
+
+    playSFX('siren');
+    speakCommentary('Scores are level at ' + tiedRuns + '! Match tied! Launching the 1-Over Super Over Eliminator!');
+    if (sub) sub.textContent = 'Scores level at ' + tiedRuns + ' each! Launching 1-Over Super Over...';
+    ov.style.display = 'flex';
+
+    var sec = 3;
+    if (cnt) cnt.textContent = sec;
+    if (autoSuperOverTimer) clearInterval(autoSuperOverTimer);
+    autoSuperOverTimer = setInterval(function() {
+        sec--;
+        if (cnt) cnt.textContent = Math.max(0, sec);
+        if (sec <= 0) {
+            clearInterval(autoSuperOverTimer);
+            autoSuperOverTimer = null;
+            launchAutoSuperOverNow();
+        }
+    }, 1000);
+}
+
+function launchAutoSuperOverNow() {
+    if (autoSuperOverTimer) { clearInterval(autoSuperOverTimer); autoSuperOverTimer = null; }
+    var ov = document.getElementById('autoSuperOverOverlay');
+    if (ov) ov.style.display = 'none';
+    startSuperOver();
+}
+
+function cancelAutoSuperOver() {
+    if (autoSuperOverTimer) { clearInterval(autoSuperOverTimer); autoSuperOverTimer = null; }
+    var ov = document.getElementById('autoSuperOverOverlay');
+    if (ov) ov.style.display = 'none';
+    document.getElementById('superOverModalTitle').textContent = 'MATCH TIED!';
+    document.getElementById('superOverModalSub').textContent = 'Tap below whenever ready to begin the 1-Over Super Over!';
+    document.getElementById('superOverModal').classList.add('open');
+}
+
+function exportLeaguePosterPNG(lgId) {
+    var lg = leagues.find(function(x) { return x.id === lgId; });
+    if (!lg) return showToast('⚠️ League not found');
+    ensureLeagueStructure(lg);
+
+    var W = 1080, H = 1350;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+
+    var bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#060810');
+    bg.addColorStop(0.55, '#0d1120');
+    bg.addColorStop(1, '#05060b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    var rad = ctx.createRadialGradient(W * 0.5, 220, 30, W * 0.5, 220, 520);
+    rad.addColorStop(0, 'rgba(226, 190, 103, 0.22)');
+    rad.addColorStop(1, 'rgba(226, 190, 103, 0)');
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(226, 190, 103, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2be67';
+    ctx.font = '800 24px Outfit, sans-serif';
+    ctx.fillText('CRIC CLASH • OFFICIAL TOURNAMENT SUMMARY', W / 2, 105);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 54px Space Grotesk, sans-serif';
+    ctx.fillText((lg.name || 'PRO LEAGUE').toUpperCase().slice(0, 26), W / 2, 175);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 22px Outfit, sans-serif';
+    ctx.fillText((lg.overs || 2) + ' OVERS • ' + (lg.type === 'ipl_playoffs' ? 'IPL PLAYOFFS' : (lg.type === 'knockout' ? 'KNOCKOUT' : 'LEAGUE + FINAL')), W / 2, 218);
+
+    ctx.fillStyle = 'rgba(226, 190, 103, 0.14)';
+    ctx.strokeStyle = '#e2be67';
+    ctx.lineWidth = 2;
+    ctx.fillRect(90, 255, W - 180, 128);
+    ctx.strokeRect(90, 255, W - 180, 128);
+
+    ctx.fillStyle = '#e2be67';
+    ctx.font = '800 20px Outfit, sans-serif';
+    ctx.fillText(lg.champion ? 'TOURNAMENT CHAMPION' : 'TOURNAMENT STATUS', W / 2, 298);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 44px Space Grotesk, sans-serif';
+    ctx.fillText(lg.champion ? ('👑 ' + lg.champion.toUpperCase()) : 'IN PROGRESS', W / 2, 355);
+
+    var bestBatName = '-', bestBatRuns = 0, bestBowlName = '-', bestBowlWkts = 0;
+    var isTeamLg = (lg.mode === 'team');
+    if (isTeamLg && lg.teamsMap) {
+        Object.keys(lg.teamsMap).forEach(function(tn) {
+            (lg.teamsMap[tn].squad || []).forEach(function(sp) {
+                var reg = players.find(function(x) { return matchPlayerIdentity(sp, x); });
+                var c = (reg && reg.career) ? reg.career : {};
+                if ((c.runs || 0) > bestBatRuns) { bestBatRuns = c.runs || 0; bestBatName = sp.name; }
+                if ((c.wickets || 0) > bestBowlWkts) { bestBowlWkts = c.wickets || 0; bestBowlName = sp.name; }
+            });
+        });
+    } else {
+        (lg.players || []).forEach(function(pn) {
+            var reg = players.find(function(x) { return (x.name || '').trim().toLowerCase() === (pn || '').trim().toLowerCase(); });
+            var c = (reg && reg.career) ? reg.career : {};
+            if ((c.runs || 0) > bestBatRuns) { bestBatRuns = c.runs || 0; bestBatName = pn; }
+            if ((c.wickets || 0) > bestBowlWkts) { bestBowlWkts = c.wickets || 0; bestBowlName = pn; }
+        });
+    }
+
+    var cardW = 435;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.strokeStyle = 'rgba(226, 190, 103, 0.45)';
+    ctx.fillRect(90, 412, cardW, 118); ctx.strokeRect(90, 412, cardW, 118);
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.45)';
+    ctx.fillRect(W - 90 - cardW, 412, cardW, 118); ctx.strokeRect(W - 90 - cardW, 412, cardW, 118);
+
+    ctx.fillStyle = '#e2be67'; ctx.font = '800 18px Outfit, sans-serif';
+    ctx.fillText('GOLDEN BAT', 90 + cardW / 2, 448);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 28px Space Grotesk, sans-serif';
+    ctx.fillText(bestBatName.slice(0, 16), 90 + cardW / 2, 486);
+    ctx.fillStyle = '#e2be67'; ctx.font = '700 20px Outfit, sans-serif';
+    ctx.fillText(bestBatRuns + ' RUNS', 90 + cardW / 2, 515);
+
+    ctx.fillStyle = '#60a5fa'; ctx.font = '800 18px Outfit, sans-serif';
+    ctx.fillText('GOLDEN BALL', W - 90 - cardW / 2, 448);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 28px Space Grotesk, sans-serif';
+    ctx.fillText(bestBowlName.slice(0, 16), W - 90 - cardW / 2, 486);
+    ctx.fillStyle = '#60a5fa'; ctx.font = '700 20px Outfit, sans-serif';
+    ctx.fillText(bestBowlWkts + ' WICKETS', W - 90 - cardW / 2, 515);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#e2be67';
+    ctx.font = '900 22px Outfit, sans-serif';
+    ctx.fillText('STANDINGS & POINTS TABLE', 90, 592);
+
+    var ranked = Object.keys(lg.standings || {}).sort(function(a, b) {
+        if (lg.standings[b].pts !== lg.standings[a].pts) return lg.standings[b].pts - lg.standings[a].pts;
+        return lg.standings[b].nrr - lg.standings[a].nrr;
+    }).slice(0, 6);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(90, 610, W - 180, 48);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '800 20px Outfit, sans-serif';
+    ctx.fillText('#', 112, 642);
+    ctx.fillText(isTeamLg ? 'TEAM' : 'PLAYER', 165, 642);
+    ctx.fillText('P', 575, 642);
+    ctx.fillText('W', 655, 642);
+    ctx.fillText('L', 735, 642);
+    ctx.fillText('NRR', 815, 642);
+    ctx.fillText('PTS', 925, 642);
+
+    ranked.forEach(function(nm, idx) {
+        var st = lg.standings[nm] || { p: 0, w: 0, l: 0, nrr: 0, pts: 0 };
+        var y = 664 + idx * 62;
+        ctx.fillStyle = idx % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)';
+        ctx.fillRect(90, y, W - 180, 56);
+        ctx.fillStyle = idx === 0 ? '#e2be67' : '#cbd5e1';
+        ctx.font = '900 22px Space Grotesk, sans-serif';
+        ctx.fillText(String(idx + 1), 112, y + 36);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(nm.slice(0, 20), 165, y + 36);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 22px Outfit, sans-serif';
+        ctx.fillText(String(st.p || 0), 575, y + 36);
+        ctx.fillText(String(st.w || 0), 655, y + 36);
+        ctx.fillText(String(st.l || 0), 735, y + 36);
+        ctx.fillText((st.nrr >= 0 ? '+' : '') + Number(st.nrr || 0).toFixed(2), 815, y + 36);
+        ctx.fillStyle = '#34d399';
+        ctx.font = '900 24px Space Grotesk, sans-serif';
+        ctx.fillText(String(st.pts || 0), 925, y + 36);
+    });
+
+    var finFx = (lg.fixtures || []).find(function(f) { return f.stage === 'FINAL' && f.played; });
+    if (finFx) {
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.12)';
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+        ctx.fillRect(90, 1085, W - 180, 110);
+        ctx.strokeRect(90, 1085, W - 180, 110);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#34d399';
+        ctx.font = '800 18px Outfit, sans-serif';
+        ctx.fillText('GRAND FINAL RESULT', W / 2, 1120);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 26px Space Grotesk, sans-serif';
+        ctx.fillText(finFx.p1 + ' vs ' + finFx.p2 + '  •  ' + finFx.winner, W / 2, 1156);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 19px Outfit, sans-serif';
+        ctx.fillText(finFx.scoreSummary || '', W / 2, 1184);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#64748b';
+    ctx.font = '700 18px Outfit, sans-serif';
+    ctx.fillText('GENERATED BY CRIC CLASH PRO • v20.0', W / 2, 1280);
+
+    var safeName = (lg.name || 'cric-clash-league').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    var dataUrl = canvas.toDataURL('image/png');
+    var a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = safeName + '-poster.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('🖼️ HD Tournament Poster Downloaded (PNG)!');
 }
 
 window.addEventListener('DOMContentLoaded', function() {
