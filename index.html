@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=18.0">
+<link rel="stylesheet" href="style.css?v=19.0">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -246,6 +246,19 @@
           <div class="multi-select-list" id="teamBList" style="border-color:#ff1744;max-height:155px;margin-bottom:0"></div>
         </div>
       </div>
+
+      <!-- 1-Tap Saved Squad Presets & Auction/Random Team Drafter -->
+      <div class="squad-tools-bar">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+          <span class="flagship-eyebrow" style="margin:0">SAVED SQUAD PRESETS</span>
+          <div style="display:flex;gap:4px">
+            <button type="button" class="btn light" style="padding:3px 7px;font-size:8px" onclick="saveTeamSquadPreset('A')">SAVE A</button>
+            <button type="button" class="btn light" style="padding:3px 7px;font-size:8px" onclick="saveTeamSquadPreset('B')">SAVE B</button>
+            <button type="button" class="btn gold" style="padding:3px 8px;font-size:8px" onclick="openTeamDrafterModal()">⚖️ DRAFTER</button>
+          </div>
+        </div>
+        <div id="savedSquadPresetsBar" class="preset-pills-wrap"></div>
+      </div>
     </div>
 
     <!-- Solo Free-for-All Area -->
@@ -316,13 +329,16 @@
 <!-- MATCH PAGE -->
 <div id="matchPage" class="page">
   <div class="jumbotron" id="liveJumbotronBox" style="margin-bottom:11px">
-    <!-- Big-Moment Broadcast Ticker Overlay (4 / 6 / W / HAT-TRICK) -->
+    <!-- Cinematic Top Broadcast Notification (4 / 6 / OUT / HAT-TRICK) -->
     <div id="broadcastMomentBanner" class="broadcast-moment-banner" aria-hidden="true">
-      <span id="bmBannerIcon" class="bm-icon">🚀</span>
+      <div class="bm-shimmer"></div>
+      <div id="bmBannerEmblem" class="bm-emblem">6</div>
       <div class="bm-copy">
+        <div id="bmBannerKicker" class="bm-kicker">BROADCAST ALERT</div>
         <div id="bmBannerTitle" class="bm-title">MAXIMUM SIX!</div>
         <div id="bmBannerSub" class="bm-sub">INTO THE STANDS</div>
       </div>
+      <div id="bmBannerStat" class="bm-stat-pill">0 (0)</div>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div style="display:flex;align-items:center;gap:7px">
@@ -528,7 +544,7 @@
       </div>
       <div style="background:var(--pill-bg);padding:8px;border-radius:10px;border:1px solid var(--border)">
         <label style="font-size:8px;font-weight:900;color:var(--muted)">FORMAT</label>
-        <select id="leagueType" style="padding:7px 6px;font-size:10px;margin-top:3px"><option value="round" selected>League + Final</option><option value="knockout">Knockout</option></select>
+        <select id="leagueType" style="padding:7px 6px;font-size:10px;margin-top:3px"><option value="round" selected>League + Final</option><option value="ipl_playoffs">IPL Playoffs (Q1/ELIM)</option><option value="knockout">Knockout</option></select>
       </div>
     </div>
 
@@ -706,7 +722,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v18.0</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v19.0</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -956,6 +972,59 @@
   </div>
 </div>
 
+<!-- Auction / Balanced / Random Team Drafter Modal -->
+<div id="teamDrafterModal" class="modal" style="z-index:20400" onclick="closeTeamDrafterModal()">
+  <div class="modal-content" style="padding:16px;padding-top:44px;max-width:410px" onclick="event.stopPropagation()">
+    <button class="close-x" onclick="closeTeamDrafterModal()">✕</button>
+    <div class="flagship-eyebrow" style="text-align:center">SQUAD BUILDER STUDIO</div>
+    <h3 class="flagship-section-title" style="text-align:center;margin-bottom:10px">Team Drafter &amp; Auction</h3>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px">
+      <input type="text" id="draftTeamAName" placeholder="Team A Name" value="Team A" style="padding:8px;font-size:10px;margin:0">
+      <input type="text" id="draftTeamBName" placeholder="Team B Name" value="Team B" style="padding:8px;font-size:10px;margin:0">
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px">
+      <button type="button" id="draftModeBtn_balanced" class="btn light active" style="padding:7px 4px;font-size:8.5px" onclick="setDrafterMode('balanced')">⚖️ BALANCED</button>
+      <button type="button" id="draftModeBtn_random" class="btn light" style="padding:7px 4px;font-size:8.5px" onclick="setDrafterMode('random')">🎲 RANDOM</button>
+      <button type="button" id="draftModeBtn_captain" class="btn light" style="padding:7px 4px;font-size:8.5px" onclick="setDrafterMode('captain')">👑 CAPTAIN</button>
+    </div>
+
+    <div id="drafterCaptainStatus" style="display:none;text-align:center;padding:6px 9px;border-radius:10px;background:var(--pill-bg);border:1px solid var(--border-hi);font-size:9.5px;font-weight:900;color:var(--gold);margin-bottom:8px"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+      <span style="font-size:8.5px;font-weight:900;color:var(--muted)">SELECT PLAYER POOL</span>
+      <div style="display:flex;gap:5px">
+        <button type="button" class="btn light" style="padding:2px 7px;font-size:7.5px" onclick="selectAllDrafterPool(true)">ALL</button>
+        <button type="button" class="btn light" style="padding:2px 7px;font-size:7.5px" onclick="selectAllDrafterPool(false)">CLEAR</button>
+      </div>
+    </div>
+    <div id="drafterPoolList" class="drafter-pool-grid"></div>
+
+    <button type="button" id="drafterRunBtn" class="btn gold uniform-btn" style="width:100%;margin-top:9px" onclick="runAutoTeamDraft()">⚡ GENERATE TEAMS</button>
+
+    <div id="drafterResultPreview" style="display:none;margin-top:10px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+        <div class="drafter-team-box" style="border-color:rgba(96,165,250,0.45)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <span id="draftResTitleA" style="font-size:9px;font-weight:900;color:#60a5fa">TEAM A</span>
+            <span id="draftResOvrA" class="badge dark" style="font-size:7.5px">OVR 0</span>
+          </div>
+          <div id="draftResListA" class="drafter-team-members"></div>
+        </div>
+        <div class="drafter-team-box" style="border-color:rgba(244,63,94,0.45)">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+            <span id="draftResTitleB" style="font-size:9px;font-weight:900;color:#fb7185">TEAM B</span>
+            <span id="draftResOvrB" class="badge dark" style="font-size:7.5px">OVR 0</span>
+          </div>
+          <div id="draftResListB" class="drafter-team-members"></div>
+        </div>
+      </div>
+      <button type="button" class="btn gold uniform-btn" style="width:100%;margin-top:9px" onclick="applyDraftedTeamsToSetup()">✅ APPLY TO MATCH SETUP</button>
+    </div>
+  </div>
+</div>
+
 <!-- 1:1 Holographic Player Trading Card Modal -->
 <div id="playerTradingCardModal" class="modal" style="z-index:20500" onclick="closePlayerTradingCardModal()">
   <div class="modal-content" style="padding:0;overflow:hidden;max-width:380px" onclick="event.stopPropagation()">
@@ -1080,8 +1149,18 @@
   </div>
 </div>
 
+<!-- Broadcast Lower-Third Milestone Alert Ticker -->
+<div id="broadcastLowerThird" class="broadcast-lower-third" aria-hidden="true">
+  <div class="lt-accent-bar"></div>
+  <div class="lt-body">
+    <div id="ltKicker" class="lt-kicker">MILESTONE ALERT</div>
+    <div id="ltHeadline" class="lt-headline">50 RUN PARTNERSHIP</div>
+    <div id="ltDetail" class="lt-detail">Stand off 28 balls</div>
+  </div>
+</div>
+
 <div id="toastContainer"></div>
 
-<script src="script.js?v=18.0"></script>
+<script src="script.js?v=19.0"></script>
 </body>
 </html>

@@ -1867,6 +1867,63 @@ function computePlayerStatsAgainstTeam(p, teamFilter) {
     return st;
 }
 
+
+/* ================== PLAYER FORM SPARKLINE (SVG) & CAREER MILESTONES TIMELINE (v19) ================== */
+function buildPlayerFormSparklineHTML(p, c, safeCol) {
+    var rawForm = (c && Array.isArray(c.form)) ? c.form.slice(-10) : [];
+    if (!rawForm.length) {
+        return '<div class="sparkline-card-box"><div class="flagship-eyebrow">FORM TREND (LAST 10 INNINGS)</div><div style="font-size:9px;color:var(--muted);margin-top:6px;text-align:center">Play matches to generate form sparkline</div></div>';
+    }
+    var pts = rawForm.map(function(f) {
+        var s = String(f);
+        return { runs: parseInt(s.replace(/[^0-9]/g, ''), 10) || 0, notOut: s.indexOf('*') !== -1, label: s };
+    });
+    var maxR = Math.max(20, Math.max.apply(null, pts.map(function(x) { return x.runs; })));
+    var W = 280, H = 76, padX = 16, padY = 14;
+    var spanW = W - padX * 2, spanH = H - padY * 2;
+    var coords = pts.map(function(pt, i) {
+        var x = pts.length === 1 ? W / 2 : (padX + (i / (pts.length - 1)) * spanW);
+        var y = padY + spanH - (pt.runs / maxR) * spanH;
+        return { x: +x.toFixed(1), y: +y.toFixed(1), runs: pt.runs, notOut: pt.notOut, label: pt.label };
+    });
+
+    var polyPoints = coords.map(function(k) { return k.x + ',' + k.y; }).join(' ');
+    var areaPoints = coords[0].x + ',' + (H - 4) + ' ' + polyPoints + ' ' + coords[coords.length - 1].x + ',' + (H - 4);
+    var dotsSvg = coords.map(function(k) {
+        var col = k.runs >= 50 ? '#f5c542' : (k.notOut ? '#34d399' : (safeCol || '#e2be67'));
+        return '<circle cx="' + k.x + '" cy="' + k.y + '" r="' + (k.runs >= 30 ? '3.8' : '2.8') + '" fill="' + col + '" stroke="#05060b" stroke-width="1.2"/>' +
+            '<text x="' + k.x + '" y="' + Math.max(9, k.y - 6) + '" fill="#cbd5e1" font-size="7.5" font-weight="800" text-anchor="middle">' + k.label + '</text>';
+    }).join('');
+
+    var recentAvg = (pts.reduce(function(acc, k) { return acc + k.runs; }, 0) / pts.length).toFixed(1);
+    return '<div class="sparkline-card-box">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+        '<span class="flagship-eyebrow">FORM SPARKLINE (LAST ' + pts.length + ')</span>' +
+        '<span class="badge dark" style="font-size:7.5px;color:var(--gold)">AVG ' + recentAvg + '</span></div>' +
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;overflow:visible">' +
+        '<defs><linearGradient id="sparkFillGrad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="' + (safeCol || '#e2be67') + '" stop-opacity="0.34"/>' +
+        '<stop offset="100%" stop-color="' + (safeCol || '#e2be67') + '" stop-opacity="0.01"/></linearGradient></defs>' +
+        '<polygon points="' + areaPoints + '" fill="url(#sparkFillGrad)"/>' +
+        '<polyline points="' + polyPoints + '" fill="none" stroke="' + (safeCol || '#e2be67') + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        dotsSvg + '</svg></div>';
+}
+
+function buildPlayerMilestonesTimelineHTML(c, sr, econ, winPct) {
+    var items = [
+        { label: 'Highest Individual Score', val: (c.best || 0) + ' Runs', col: 'var(--gold)' },
+        { label: 'Career Runs & Strike Rate', val: (c.runs || 0) + ' R • SR ' + sr, col: 'var(--text)' },
+        { label: 'Bowling Wickets & Economy', val: (c.wickets || 0) + ' W • Econ ' + econ, col: 'var(--cyan)' },
+        { label: 'Longest Winning Streak', val: (c.maxStreak || 0) + ' Wins (' + winPct + '% Win)', col: 'var(--emerald)' }
+    ];
+    return '<div class="milestone-timeline-wrap">' +
+        '<div class="flagship-eyebrow">CAREER MILESTONES TIMELINE</div>' +
+        '<div class="milestone-tl-list">' +
+        items.map(function(it) {
+            return '<div class="milestone-tl-item"><span style="color:var(--muted);font-weight:700">' + it.label + '</span><b style="color:' + it.col + '">' + it.val + '</b></div>';
+        }).join('') + '</div></div>';
+}
+
 function openPlayerDetail(idx, teamFilter) {
     var p = players[idx];
     if (!p) return;
@@ -1906,6 +1963,8 @@ function openPlayerDetail(idx, teamFilter) {
         '<div style="font-size:8px;font-weight:900;color:var(--gold);letter-spacing:1px">🕸️ 6-AXIS PRO SKILL RADAR</div>' +
         '<canvas id="playerDetailRadarCanvas" width="260" height="205" style="max-width:100%;display:block;margin:0 auto"></canvas></div>' +
 
+        buildPlayerFormSparklineHTML(p, c, safeCol) +
+        buildPlayerMilestonesTimelineHTML(c, sr, econ, winPct) +
         '<div style="font-size:9px;font-weight:900;color:var(--gold);margin:10px 0 5px">🏏 BATTING CAREER</div>' +
         '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px">' +
         '<div class="stat-pill"><div style="font-size:7px;color:var(--muted)">RUNS</div><div style="font-size:13px;font-weight:900">' + (c.runs || 0) + '</div></div>' +
@@ -2356,6 +2415,7 @@ function score(runs) {
     var label = runs === 0 ? '•' : String(runs);
     currOver.push(label);
     allBalls.push({ label: label, runs: runs, legal: true, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
+    evaluateBroadcastLowerThirdMilestones('run', batter, bowler);
 
     var milestones = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
     var crossedMilestone = 0;
@@ -2372,12 +2432,12 @@ function score(runs) {
     } else if (runs === 4) {
         playSFX('four');
         triggerImpactEffect('four');
-        triggerBroadcastMomentBanner('four', batter.name + ' CRACKS A BOUNDARY!');
+        triggerBroadcastMomentBanner('four', batter.name + ' CRACKS A BOUNDARY!', batter.runs + ' (' + batter.balls + ')');
         speakCommentary(pickRandomCommentary('four'));
     } else if (runs === 6) {
         playSFX('six');
         triggerImpactEffect('six');
-        triggerBroadcastMomentBanner('six', batter.name + ' LAUNCHES IT HUGE!');
+        triggerBroadcastMomentBanner('six', batter.name + ' LAUNCHES IT HUGE!', batter.runs + ' (' + batter.balls + ')');
         speakCommentary(pickRandomCommentary('six'));
     } else if (runs === 0) {
         playSFX('dot'); speakCommentary(pickRandomCommentary('dot'));
@@ -2446,10 +2506,10 @@ function confirmWicket(howOut) {
     var recentLegal3 = allBalls.filter(function(b) { return b.legal; }).slice(-3);
     var isHatTrick = (recentLegal3.length === 3 && recentLegal3.every(function(b) { return b.wicket && b.bowler === bowler.name; }));
     if (isHatTrick) {
-        triggerBroadcastMomentBanner('hattrick', bowler.name.toUpperCase() + ' • 3 IN 3!');
+        triggerBroadcastMomentBanner('hattrick', bowler.name.toUpperCase() + ' • 3 IN 3!', bowler.wicketsTaken + '-' + bowler.runsConceded); lastPartnershipAlerted = 0;
         launchConfetti(24);
     } else {
-        triggerBroadcastMomentBanner('wicket', batter.name + ' • ' + howOut.toUpperCase());
+        triggerBroadcastMomentBanner('wicket', batter.name + ' • ' + howOut.toUpperCase(), bowler.wicketsTaken + '-' + bowler.runsConceded); lastPartnershipAlerted = 0; evaluateBroadcastLowerThirdMilestones('wicket', batter, bowler);
     }
     speakCommentary(isHatTrick ? ('UNBELIEVABLE! HAT-TRICK FOR ' + bowler.name + '!') : pickRandomCommentary('wicket'));
 
@@ -2620,7 +2680,7 @@ function endCurrentInnings() {
         var inn1History = overByOver.slice(); if (currOver.length > 0) inn1History.push(overRuns);
         var inn1WktHist = overWickets.slice(); if (currOver.length > 0) inn1WktHist.push(overWktsCount);
         innings1 = { teamName: teamAName, runs: getTotalRuns(), wickets: wicketsDown, overs: formatOvers(getLegalBallsCount()), balls: getLegalBallsCount(), extras: (widesCount + noBallsCount), fow: fowList.slice(), allBalls: allBalls.slice(), batting: JSON.parse(JSON.stringify(battingTeam)), bowling: JSON.parse(JSON.stringify(bowlingTeam)), overByOver: inn1History, overWickets: inn1WktHist };
-        targetToWin = innings1.runs + 1; isSecondInnings = true; wicketsDown = 0; currOver = []; allBalls = []; overByOver = []; overWickets = []; fowList = []; partnershipRuns = 0; partnershipBalls = 0; overRuns = 0; overWktsCount = 0; widesCount = 0; noBallsCount = 0; isFreeHit = false; undoStack = [];
+        targetToWin = innings1.runs + 1; isSecondInnings = true; wicketsDown = 0; currOver = []; allBalls = []; overByOver = []; overWickets = []; fowList = []; partnershipRuns = 0; partnershipBalls = 0; overRuns = 0; overWktsCount = 0; widesCount = 0; noBallsCount = 0; isFreeHit = false; undoStack = []; lastPartnershipAlerted = 0; lastCrunchBallsAlerted = -1;
         showToast('🏏 Target: ' + targetToWin);
         if (matchMode === '1v1') {
             battingTeam = teamB; bowlingTeam = teamA; cur = 0; nonStriker = -1; curBowler = 0;
@@ -2861,6 +2921,7 @@ function openPostMatchSummaryModal(idx) {
 
     document.getElementById('postMatchSummaryModal').classList.add('open');
     bindSpecularTiltCards();
+    loadSavedSquadPresets();
     launchConfetti(26);
 }
 function closePostMatchSummaryModal() { document.getElementById('postMatchSummaryModal').classList.remove('open'); }
@@ -4522,6 +4583,8 @@ function recordLeagueFixtureResult(leagueId, fixtureId, rec) {
 
     var unplayed = lg.fixtures.filter(function(f) { return !f.played; });
     var hasSF = lg.fixtures.some(function(f) { return f.stage === 'SF1' || f.stage === 'SF2'; });
+    var hasQ1 = lg.fixtures.some(function(f) { return f.stage === 'Q1'; });
+    var hasQ2 = lg.fixtures.some(function(f) { return f.stage === 'Q2'; });
     var hasFinal = lg.fixtures.some(function(f) { return f.stage === 'FINAL'; });
 
     if (unplayed.length === 0 && !hasFinal) {
@@ -4530,8 +4593,34 @@ function recordLeagueFixtureResult(leagueId, fixtureId, rec) {
             return lg.standings[b].nrr - lg.standings[a].nrr;
         });
 
+        if (lg.type === 'ipl_playoffs' && ranked.length >= 4) {
+            if (!hasQ1) {
+                lg.fixtures.push({ id: 'fx_q1_' + Date.now(), p1: ranked[0], p2: ranked[1], played: false, winner: '', scoreSummary: '', stage: 'Q1' });
+                lg.fixtures.push({ id: 'fx_elim_' + (Date.now() + 1), p1: ranked[2], p2: ranked[3], played: false, winner: '', scoreSummary: '', stage: 'ELIM' });
+                showToast('🔥 IPL PLAYOFFS UNLOCKED: Q1 (#1 vs #2) & ELIMINATOR (#3 vs #4)!');
+            } else if (!hasQ2) {
+                var q1Fx = lg.fixtures.find(function(f) { return f.stage === 'Q1'; });
+                var elFx = lg.fixtures.find(function(f) { return f.stage === 'ELIM'; });
+                var q1Win = getCleanFixtureWinnerName(q1Fx);
+                var q1Lose = (q1Fx && q1Win) ? (q1Win === q1Fx.p1 ? q1Fx.p2 : q1Fx.p1) : '';
+                var elWin = getCleanFixtureWinnerName(elFx);
+                if (q1Lose && elWin && q1Lose !== elWin) {
+                    lg.fixtures.push({ id: 'fx_q2_' + Date.now(), p1: q1Lose, p2: elWin, played: false, winner: '', scoreSummary: '', stage: 'Q2' });
+                    showToast('🔥 QUALIFIER 2 UNLOCKED: ' + q1Lose + ' vs ' + elWin + '!');
+                }
+            } else {
+                var q1Fx2 = lg.fixtures.find(function(f) { return f.stage === 'Q1'; });
+                var q2Fx2 = lg.fixtures.find(function(f) { return f.stage === 'Q2'; });
+                var fin1 = getCleanFixtureWinnerName(q1Fx2);
+                var fin2 = getCleanFixtureWinnerName(q2Fx2);
+                if (fin1 && fin2 && fin1 !== fin2) {
+                    lg.fixtures.push({ id: 'fx_final_' + Date.now(), p1: fin1, p2: fin2, played: false, winner: '', scoreSummary: '', stage: 'FINAL' });
+                    showToast('🏆 GRAND FINAL UNLOCKED: ' + fin1 + ' vs ' + fin2 + '!');
+                }
+            }
+        }
         // Case A: Semi-Finals already played -> Advance winners to GRAND FINAL
-        if (hasSF) {
+        else if (hasSF) {
             var sf1 = lg.fixtures.find(function(f) { return f.stage === 'SF1'; });
             var sf2 = lg.fixtures.find(function(f) { return f.stage === 'SF2'; });
             var f1 = getCleanFixtureWinnerName(sf1);
@@ -4572,6 +4661,39 @@ function setLeagueViewMode(lgId, mode) {
 }
 
 function buildLeagueBracketTreeHTML(lg, rankedNames) {
+    if (lg.type === 'ipl_playoffs') {
+        var q1 = (lg.fixtures || []).find(function(f) { return f.stage === 'Q1'; });
+        var el = (lg.fixtures || []).find(function(f) { return f.stage === 'ELIM'; });
+        var q2 = (lg.fixtures || []).find(function(f) { return f.stage === 'Q2'; });
+        var finIpl = (lg.fixtures || []).find(function(f) { return f.stage === 'FINAL'; });
+        function renderIplNode(fx, title, fb1, fb2, isFinal) {
+            var n1 = fx ? fx.p1 : (fb1 || 'TBD'), n2 = fx ? fx.p2 : (fb2 || 'TBD');
+            var winName = fx && fx.played ? getCleanFixtureWinnerName(fx) : '';
+            var w1 = Boolean(winName && winName === n1), w2 = Boolean(winName && winName === n2);
+            var foot = (fx && !fx.played)
+                ? '<div class="bracket-node-foot"><span>' + title + '</span><button class="btn gold" style="padding:3px 7px;font-size:7.5px;border-radius:8px" onclick="playLeagueFixture(\'' + lg.id + '\',\'' + fx.id + '\')">▶ PLAY</button></div>'
+                : (fx && fx.played ? '<div class="bracket-node-foot"><span style="color:var(--emerald);font-weight:900">✓ ' + winName + '</span><span>' + title + '</span></div>' : '<div class="bracket-node-foot"><span>' + title + '</span><span>LOCKED</span></div>');
+            return '<div class="bracket-node ' + (isFinal ? 'final-node' : '') + '">' +
+                '<div class="bracket-slot ' + (w1 ? 'is-winner' : '') + '"><span class="bracket-slot-name">' + (w1 ? '👑 ' : '') + n1 + '</span>' + (w1 ? '<span class="bracket-slot-tag">WIN</span>' : '') + '</div>' +
+                '<div class="bracket-slot ' + (w2 ? 'is-winner' : '') + '"><span class="bracket-slot-name">' + (w2 ? '👑 ' : '') + n2 + '</span>' + (w2 ? '<span class="bracket-slot-tag">WIN</span>' : '') + '</div>' + foot + '</div>';
+        }
+        var q1W = q1 && q1.played ? getCleanFixtureWinnerName(q1) : 'Winner Q1';
+        var q1L = (q1 && q1.played && q1W) ? (q1W === q1.p1 ? q1.p2 : q1.p1) : 'Loser Q1';
+        var elW = el && el.played ? getCleanFixtureWinnerName(el) : 'Winner ELIM';
+        var q2W = q2 && q2.played ? getCleanFixtureWinnerName(q2) : 'Winner Q2';
+        var iplChamp = lg.champion ? '<div class="bracket-champ-pill">🏆 CHAMPION: ' + lg.champion.toUpperCase() + '</div>' : '<div class="bracket-champ-pill" style="opacity:0.65;border-style:dashed">🏆 CHAMPION TBD</div>';
+        return '<div class="bracket-view-shell">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+            '<span style="font-size:8px;font-weight:900;color:var(--gold);letter-spacing:0.8px">🏆 IPL PLAYOFF BRACKET</span>' +
+            '<span style="font-size:7.5px;color:var(--muted)">Q1 &amp; ELIM → Q2 → FINAL</span></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px">' +
+            '<div><div class="bracket-stage-hdr">QUALIFIER 1 (#1 vs #2)</div>' + renderIplNode(q1, 'Q1', rankedNames[0] ? '#1 ' + rankedNames[0] : 'Seed #1', rankedNames[1] ? '#2 ' + rankedNames[1] : 'Seed #2', false) + '</div>' +
+            '<div><div class="bracket-stage-hdr" style="color:var(--cyan)">ELIMINATOR (#3 vs #4)</div>' + renderIplNode(el, 'ELIM', rankedNames[2] ? '#3 ' + rankedNames[2] : 'Seed #3', rankedNames[3] ? '#4 ' + rankedNames[3] : 'Seed #4', false) + '</div></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:end">' +
+            '<div><div class="bracket-stage-hdr" style="color:#fbbf24">QUALIFIER 2</div>' + renderIplNode(q2, 'Q2', q1L, elW, false) + '</div>' +
+            '<div><div class="bracket-stage-hdr" style="color:var(--emerald)">🏆 GRAND FINAL</div>' + renderIplNode(finIpl, 'FINAL', q1W, q2W, true) + '</div></div>' +
+            '<div style="margin-top:7px">' + iplChamp + '</div></div>';
+    }
     var sf1 = (lg.fixtures || []).find(function(f) { return f.stage === 'SF1'; });
     var sf2 = (lg.fixtures || []).find(function(f) { return f.stage === 'SF2'; });
     var fin = (lg.fixtures || []).find(function(f) { return f.stage === 'FINAL'; });
@@ -6033,7 +6155,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v18.0';
+var APP_BUILD_VERSION = 'v19.0';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -6274,31 +6396,97 @@ function syncLiveJumbotronTeamGlow() {
 }
 
 var bmBannerTimer = null;
-function triggerBroadcastMomentBanner(type, subtitle) {
+function triggerBroadcastMomentBanner(type, subtitle, statText) {
     var el = document.getElementById('broadcastMomentBanner');
     if (!el) return;
-    var ico = document.getElementById('bmBannerIcon');
+    var emb = document.getElementById('bmBannerEmblem');
+    var kck = document.getElementById('bmBannerKicker');
     var ttl = document.getElementById('bmBannerTitle');
     var sub = document.getElementById('bmBannerSub');
+    var stEl = document.getElementById('bmBannerStat');
 
     var cfg = {
-        four:     { icon: '⚡', title: 'SUPER FOUR!',    cls: 'bm-four' },
-        six:      { icon: '🚀', title: 'MAXIMUM SIX!',   cls: 'bm-six' },
-        wicket:   { icon: '🎯', title: 'WICKET DOWN!',   cls: 'bm-wicket' },
-        hattrick: { icon: '🔥', title: 'HAT-TRICK!!!',   cls: 'bm-hattrick' }
-    }[type] || { icon: '🏏', title: 'BIG MOMENT!', cls: 'bm-four' };
+        four:     { emblem: '4',  kicker: 'BOUNDARY ALERT',   title: 'CRACKING FOUR!', cls: 'bm-four' },
+        six:      { emblem: '6',  kicker: 'MAXIMUM ALERT',    title: 'MASSIVE SIX!',   cls: 'bm-six' },
+        wicket:   { emblem: 'W',  kicker: 'BREAKTHROUGH',     title: 'WICKET DOWN!',   cls: 'bm-wicket' },
+        hattrick: { emblem: '🔥', kicker: 'HISTORIC MOMENT',  title: 'HAT-TRICK!!!',   cls: 'bm-hattrick' }
+    }[type] || { emblem: '🏏', kicker: 'LIVE MOMENT', title: 'BIG MOMENT!', cls: 'bm-four' };
 
     el.className = 'broadcast-moment-banner ' + cfg.cls;
-    if (ico) ico.textContent = cfg.icon;
+    if (emb) emb.textContent = cfg.emblem;
+    if (kck) kck.textContent = cfg.kicker;
     if (ttl) ttl.textContent = cfg.title;
     if (sub) sub.textContent = (subtitle || 'STADIUM LIVE').toUpperCase();
+    if (stEl) {
+        if (statText) { stEl.textContent = statText; stEl.style.display = 'block'; }
+        else { stEl.style.display = 'none'; }
+    }
 
     void el.offsetWidth;
     el.classList.add('bm-active');
     if (bmBannerTimer) clearTimeout(bmBannerTimer);
     bmBannerTimer = setTimeout(function() {
         el.classList.remove('bm-active');
-    }, 1600);
+    }, 2200);
+}
+
+var ltTickerTimer = null;
+var lastPartnershipAlerted = 0;
+var lastCrunchBallsAlerted = -1;
+
+function triggerLowerThirdAlert(kicker, headline, detail, isDanger) {
+    var el = document.getElementById('broadcastLowerThird');
+    if (!el) return;
+    var kEl = document.getElementById('ltKicker');
+    var hEl = document.getElementById('ltHeadline');
+    var dEl = document.getElementById('ltDetail');
+    el.className = 'broadcast-lower-third' + (isDanger ? ' lt-danger' : '');
+    if (kEl) kEl.textContent = (kicker || 'MILESTONE ALERT').toUpperCase();
+    if (hEl) hEl.textContent = headline || '';
+    if (dEl) dEl.textContent = detail || '';
+    void el.offsetWidth;
+    el.classList.add('lt-active');
+    if (ltTickerTimer) clearTimeout(ltTickerTimer);
+    ltTickerTimer = setTimeout(function() {
+        el.classList.remove('lt-active');
+    }, 3650);
+}
+
+function evaluateBroadcastLowerThirdMilestones(eventType, batterObj, bowlerObj) {
+    if (!matchActive) return;
+
+    if (eventType === 'wicket' && bowlerObj) {
+        var last2 = allBalls.filter(function(b) { return b.legal; }).slice(-2);
+        if (last2.length === 2 && last2.every(function(b) { return b.wicket && b.bowler === bowlerObj.name; })) {
+            triggerLowerThirdAlert('HAT-TRICK BALL!', bowlerObj.name.toUpperCase() + ' ON A HAT-TRICK', '2 wickets in 2 consecutive balls!', true);
+            return;
+        }
+    }
+
+    if (eventType === 'run') {
+        var milestones = [25, 50, 75, 100, 150];
+        for (var i = milestones.length - 1; i >= 0; i--) {
+            var ms = milestones[i];
+            if (partnershipRuns >= ms && lastPartnershipAlerted < ms) {
+                lastPartnershipAlerted = ms;
+                var nsName = (nonStriker !== -1 && battingTeam[nonStriker]) ? (' & ' + battingTeam[nonStriker].name) : '';
+                var bName = batterObj ? batterObj.name : 'Batters';
+                triggerLowerThirdAlert('PARTNERSHIP MILESTONE', ms + ' RUN PARTNERSHIP!', bName + nsName + ' • ' + partnershipRuns + ' (' + partnershipBalls + 'b)', false);
+                return;
+            }
+        }
+    }
+
+    if (isSecondInnings && matchMode !== 'ffa' && maxOvers !== 999) {
+        var totalRuns = getTotalRuns(), legalB = getLegalBallsCount();
+        var needed = Math.max(0, targetToWin - totalRuns);
+        var remBalls = Math.max(0, (isSuperOver ? 6 : maxOvers * 6) - legalB);
+        if (needed > 0 && (remBalls === 12 || remBalls === 6 || remBalls === 3 || remBalls === 1) && lastCrunchBallsAlerted !== remBalls) {
+            lastCrunchBallsAlerted = remBalls;
+            var tag = remBalls === 6 ? 'FINAL OVER THRILLER' : (remBalls <= 3 ? 'LAST-BALL DRAMA' : 'CRUNCH TIME');
+            triggerLowerThirdAlert(tag, 'NEED ' + needed + ' OFF ' + remBalls + ' BALL' + (remBalls > 1 ? 'S' : ''), (teamBName || 'Chasers') + ' • RRR ' + ((needed / remBalls) * 6).toFixed(2), needed > remBalls * 2);
+        }
+    }
 }
 
 function renderRecentOversHeatStrip() {
@@ -6664,6 +6852,301 @@ function sharePlayerTradingCard() {
     }
 }
 
+
+
+/* ==========================================================================
+   V19 1-TAP SAVED SQUAD PRESETS & AUCTION / RANDOM TEAM DRAFTER ENGINE
+   ========================================================================== */
+var savedSquadPresets = [];
+var drafterMode = 'balanced';
+var drafterPoolIndices = [];
+var drafterTeamAIndices = [];
+var drafterTeamBIndices = [];
+var drafterCaptainTurn = 'A';
+
+function loadSavedSquadPresets() {
+    try {
+        var raw = localStorage.getItem('cric_squad_presets_v19');
+        savedSquadPresets = raw ? (JSON.parse(raw) || []) : [];
+    } catch (e) { savedSquadPresets = []; }
+    renderSavedSquadPresetsBar();
+}
+
+function persistSavedSquadPresets() {
+    safeLocalStorageSet('cric_squad_presets_v19', JSON.stringify(savedSquadPresets));
+}
+
+function getCheckedTeamPlayerNames(side) {
+    var cls = side === 'A' ? '.teamA-cb:checked' : '.teamB-cb:checked';
+    var names = [];
+    document.querySelectorAll(cls).forEach(function(cb) {
+        var idx = parseInt(cb.value, 10);
+        if (players[idx]) names.push(players[idx].name);
+    });
+    return names;
+}
+
+function saveTeamSquadPreset(side) {
+    var nameEl = document.getElementById(side === 'A' ? 'setupTeamAName' : 'setupTeamBName');
+    var colEl = document.getElementById(side === 'A' ? 'teamAColorPicker' : 'teamBColorPicker');
+    var tName = (nameEl && nameEl.value.trim()) ? nameEl.value.trim() : ('Team ' + side);
+    var tCol = (colEl && colEl.value) ? colEl.value : (side === 'A' ? '#4285f4' : '#ff1744');
+    var pNames = getCheckedTeamPlayerNames(side);
+    if (!pNames.length) return showToast('⚠️ Pick at least 1 player in Team ' + side + ' first!');
+
+    savedSquadPresets = savedSquadPresets.filter(function(pr) { return pr.name.toLowerCase() !== tName.toLowerCase(); });
+    savedSquadPresets.unshift({ id: 'sq_' + Date.now(), name: tName, color: tCol, players: pNames });
+    if (savedSquadPresets.length > 12) savedSquadPresets = savedSquadPresets.slice(0, 12);
+    persistSavedSquadPresets();
+    renderSavedSquadPresetsBar();
+    showToast('✅ Saved Squad Preset: ' + tName + ' (' + pNames.length + 'P)');
+}
+
+function setTeamSetupSelectionByNames(side, teamName, colorHex, playerNames) {
+    var nameEl = document.getElementById(side === 'A' ? 'setupTeamAName' : 'setupTeamBName');
+    var colEl = document.getElementById(side === 'A' ? 'teamAColorPicker' : 'teamBColorPicker');
+    if (nameEl && teamName) nameEl.value = teamName;
+    if (colEl && colorHex) {
+        colEl.value = colorHex;
+        updateTeamSetupAura(side, colorHex);
+    }
+
+    var activeClass = side === 'A' ? 'selected-teamA' : 'selected-teamB';
+    var otherSide = side === 'A' ? 'B' : 'A';
+    var otherActiveClass = otherSide === 'A' ? 'selected-teamA' : 'selected-teamB';
+    var lowerTarget = (playerNames || []).map(function(n) { return String(n).toLowerCase(); });
+
+    players.forEach(function(p, idx) {
+        var cb = document.getElementById('cb_' + side + '_' + idx);
+        var card = document.getElementById('pickCard_' + side + '_' + idx);
+        var want = lowerTarget.includes(p.name.toLowerCase());
+        if (cb) cb.checked = want;
+        if (card) card.classList.toggle(activeClass, want);
+        if (want) {
+            var oCb = document.getElementById('cb_' + otherSide + '_' + idx);
+            var oCard = document.getElementById('pickCard_' + otherSide + '_' + idx);
+            if (oCb) oCb.checked = false;
+            if (oCard) oCard.classList.remove(otherActiveClass);
+        }
+    });
+    updateSquadCounts();
+}
+
+function loadTeamSquadPreset(presetId, side) {
+    var pr = savedSquadPresets.find(function(x) { return x.id === presetId; });
+    if (!pr) return;
+    setTeamSetupSelectionByNames(side, pr.name, pr.color, pr.players);
+    showToast('⚡ Loaded ' + pr.name + ' into Team ' + side);
+}
+
+function deleteTeamSquadPreset(presetId) {
+    savedSquadPresets = savedSquadPresets.filter(function(x) { return x.id !== presetId; });
+    persistSavedSquadPresets();
+    renderSavedSquadPresetsBar();
+    showToast('🗑️ Squad preset deleted');
+}
+
+function renderSavedSquadPresetsBar() {
+    var bar = document.getElementById('savedSquadPresetsBar');
+    if (!bar) return;
+    if (!savedSquadPresets.length) {
+        bar.innerHTML = '<span style="font-size:8.5px;color:var(--muted)">No saved squads yet — pick players &amp; tap SAVE A / SAVE B</span>';
+        return;
+    }
+    bar.innerHTML = savedSquadPresets.map(function(pr) {
+        return '<div class="preset-chip-card">' +
+            '<span style="width:8px;height:8px;border-radius:50%;background:' + (pr.color || '#e2be67') + ';display:inline-block"></span>' +
+            '<span>' + pr.name + ' (' + (pr.players ? pr.players.length : 0) + ')</span>' +
+            '<button type="button" class="preset-load-tag" style="background:rgba(96,165,250,0.22);color:#60a5fa" onclick="loadTeamSquadPreset(\'' + pr.id + '\',\'A\')">→ A</button>' +
+            '<button type="button" class="preset-load-tag" style="background:rgba(244,63,94,0.22);color:#fb7185" onclick="loadTeamSquadPreset(\'' + pr.id + '\',\'B\')">→ B</button>' +
+            '<button type="button" class="preset-load-tag" style="background:transparent;color:var(--muted)" onclick="deleteTeamSquadPreset(\'' + pr.id + '\')">✕</button></div>';
+    }).join('');
+}
+
+function openTeamDrafterModal() {
+    if (players.length < 2) return showToast('⚠️ Add at least 2 players first!');
+    drafterMode = 'balanced';
+    drafterPoolIndices = players.map(function(_, i) { return i; });
+    drafterTeamAIndices = [];
+    drafterTeamBIndices = [];
+    drafterCaptainTurn = 'A';
+    var nA = document.getElementById('setupTeamAName'), nB = document.getElementById('setupTeamBName');
+    if (document.getElementById('draftTeamAName') && nA) document.getElementById('draftTeamAName').value = nA.value || 'Team A';
+    if (document.getElementById('draftTeamBName') && nB) document.getElementById('draftTeamBName').value = nB.value || 'Team B';
+    setDrafterMode('balanced');
+    var prev = document.getElementById('drafterResultPreview');
+    if (prev) prev.style.display = 'none';
+    document.getElementById('teamDrafterModal').classList.add('open');
+}
+
+function closeTeamDrafterModal() {
+    var m = document.getElementById('teamDrafterModal');
+    if (m) m.classList.remove('open');
+}
+
+function setDrafterMode(mode) {
+    drafterMode = mode || 'balanced';
+    ['balanced', 'random', 'captain'].forEach(function(k) {
+        var b = document.getElementById('draftModeBtn_' + k);
+        if (b) b.classList.toggle('active', k === drafterMode);
+    });
+    var capBox = document.getElementById('drafterCaptainStatus');
+    var runBtn = document.getElementById('drafterRunBtn');
+    if (drafterMode === 'captain') {
+        drafterTeamAIndices = [];
+        drafterTeamBIndices = [];
+        drafterCaptainTurn = 'A';
+        if (capBox) capBox.style.display = 'block';
+        if (runBtn) runBtn.style.display = 'none';
+        updateDrafterCaptainStatus();
+        renderDrafterResultPreview();
+    } else {
+        if (capBox) capBox.style.display = 'none';
+        if (runBtn) runBtn.style.display = 'block';
+    }
+    renderDrafterPoolList();
+}
+
+function updateDrafterCaptainStatus() {
+    var capBox = document.getElementById('drafterCaptainStatus');
+    if (!capBox) return;
+    var tName = drafterCaptainTurn === 'A'
+        ? ((document.getElementById('draftTeamAName') || {}).value || 'Team A')
+        : ((document.getElementById('draftTeamBName') || {}).value || 'Team B');
+    capBox.textContent = '👑 CAPTAIN PICK TURN: ' + tName.toUpperCase() + ' (TAP A PLAYER)';
+}
+
+function selectAllDrafterPool(allOn) {
+    if (drafterMode === 'captain') {
+        drafterTeamAIndices = [];
+        drafterTeamBIndices = [];
+        drafterCaptainTurn = 'A';
+        updateDrafterCaptainStatus();
+        renderDrafterResultPreview();
+    } else {
+        drafterPoolIndices = allOn ? players.map(function(_, i) { return i; }) : [];
+    }
+    renderDrafterPoolList();
+}
+
+function toggleDrafterPoolPlayer(idx) {
+    if (drafterMode === 'captain') {
+        if (drafterTeamAIndices.includes(idx)) {
+            drafterTeamAIndices = drafterTeamAIndices.filter(function(x) { return x !== idx; });
+        } else if (drafterTeamBIndices.includes(idx)) {
+            drafterTeamBIndices = drafterTeamBIndices.filter(function(x) { return x !== idx; });
+        } else {
+            if (drafterCaptainTurn === 'A') { drafterTeamAIndices.push(idx); drafterCaptainTurn = 'B'; }
+            else { drafterTeamBIndices.push(idx); drafterCaptainTurn = 'A'; }
+        }
+        updateDrafterCaptainStatus();
+        renderDrafterPoolList();
+        renderDrafterResultPreview();
+        return;
+    }
+    if (drafterPoolIndices.includes(idx)) {
+        drafterPoolIndices = drafterPoolIndices.filter(function(x) { return x !== idx; });
+    } else {
+        drafterPoolIndices.push(idx);
+    }
+    renderDrafterPoolList();
+}
+
+function renderDrafterPoolList() {
+    var box = document.getElementById('drafterPoolList');
+    if (!box) return;
+    box.innerHTML = players.map(function(p, idx) {
+        var ovr = computePlayerRadarMetrics(p).ovr;
+        var cls = 'drafter-pool-chip';
+        var tag = 'OVR ' + ovr;
+        if (drafterMode === 'captain') {
+            if (drafterTeamAIndices.includes(idx)) { cls += ' picked-a'; tag = 'TEAM A'; }
+            else if (drafterTeamBIndices.includes(idx)) { cls += ' picked-b'; tag = 'TEAM B'; }
+        } else if (drafterPoolIndices.includes(idx)) {
+            cls += ' selected';
+        }
+        return '<div class="' + cls + '" onclick="toggleDrafterPoolPlayer(' + idx + ')">' +
+            '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + p.name + '</span>' +
+            '<span style="font-size:7.5px;color:var(--gold);flex-shrink:0">' + tag + '</span></div>';
+    }).join('');
+}
+
+function runAutoTeamDraft() {
+    if (drafterPoolIndices.length < 2) return showToast('⚠️ Select at least 2 players in pool!');
+    var pool = drafterPoolIndices.slice();
+    drafterTeamAIndices = [];
+    drafterTeamBIndices = [];
+
+    if (drafterMode === 'balanced') {
+        pool.sort(function(a, b) {
+            return computePlayerRadarMetrics(players[b]).ovr - computePlayerRadarMetrics(players[a]).ovr;
+        });
+        pool.forEach(function(pIdx, i) {
+            var round = Math.floor(i / 2);
+            var pickA = (round % 2 === 0) ? (i % 2 === 0) : (i % 2 === 1);
+            if (pickA) drafterTeamAIndices.push(pIdx);
+            else drafterTeamBIndices.push(pIdx);
+        });
+    } else {
+        for (var i = pool.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+        }
+        pool.forEach(function(pIdx, k) {
+            if (k % 2 === 0) drafterTeamAIndices.push(pIdx);
+            else drafterTeamBIndices.push(pIdx);
+        });
+    }
+    renderDrafterResultPreview();
+    showToast(drafterMode === 'balanced' ? '⚖️ Balanced OVR Teams Drafted!' : '🎲 Random Teams Shuffled!');
+}
+
+function renderDrafterResultPreview() {
+    var prev = document.getElementById('drafterResultPreview');
+    if (!prev) return;
+    if (!drafterTeamAIndices.length && !drafterTeamBIndices.length) {
+        prev.style.display = 'none';
+        return;
+    }
+    prev.style.display = 'block';
+    var tA = (document.getElementById('draftTeamAName') || {}).value || 'Team A';
+    var tB = (document.getElementById('draftTeamBName') || {}).value || 'Team B';
+    if (document.getElementById('draftResTitleA')) document.getElementById('draftResTitleA').textContent = tA.toUpperCase();
+    if (document.getElementById('draftResTitleB')) document.getElementById('draftResTitleB').textContent = tB.toUpperCase();
+
+    function avgOvr(arr) {
+        if (!arr.length) return 0;
+        var sum = arr.reduce(function(acc, idx) { return acc + computePlayerRadarMetrics(players[idx]).ovr; }, 0);
+        return Math.round(sum / arr.length);
+    }
+    if (document.getElementById('draftResOvrA')) document.getElementById('draftResOvrA').textContent = 'AVG OVR ' + avgOvr(drafterTeamAIndices);
+    if (document.getElementById('draftResOvrB')) document.getElementById('draftResOvrB').textContent = 'AVG OVR ' + avgOvr(drafterTeamBIndices);
+
+    if (document.getElementById('draftResListA')) {
+        document.getElementById('draftResListA').innerHTML = drafterTeamAIndices.map(function(idx) {
+            return '<div>• ' + players[idx].name + ' <span style="color:var(--muted);font-size:8px">(' + computePlayerRadarMetrics(players[idx]).ovr + ')</span></div>';
+        }).join('') || '<div style="color:var(--muted)">No picks</div>';
+    }
+    if (document.getElementById('draftResListB')) {
+        document.getElementById('draftResListB').innerHTML = drafterTeamBIndices.map(function(idx) {
+            return '<div>• ' + players[idx].name + ' <span style="color:var(--muted);font-size:8px">(' + computePlayerRadarMetrics(players[idx]).ovr + ')</span></div>';
+        }).join('') || '<div style="color:var(--muted)">No picks</div>';
+    }
+}
+
+function applyDraftedTeamsToSetup() {
+    if (!drafterTeamAIndices.length || !drafterTeamBIndices.length) {
+        return showToast('⚠️ Draft at least 1 player for both teams!');
+    }
+    var tA = (document.getElementById('draftTeamAName') || {}).value.trim() || 'Team A';
+    var tB = (document.getElementById('draftTeamBName') || {}).value.trim() || 'Team B';
+    var namesA = drafterTeamAIndices.map(function(i) { return players[i].name; });
+    var namesB = drafterTeamBIndices.map(function(i) { return players[i].name; });
+    setTeamSetupSelectionByNames('A', tA, null, namesA);
+    setTeamSetupSelectionByNames('B', tB, null, namesB);
+    closeTeamDrafterModal();
+    showToast('✅ Drafted Squads Applied to Match Setup!');
+}
 
 window.addEventListener('DOMContentLoaded', function() {
     loadPersistentData();
