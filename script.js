@@ -1943,6 +1943,7 @@ function openPlayerDetail(idx, teamFilter) {
     var econ = c.ballsBowled ? ((c.runsConceded / c.ballsBowled) * 6).toFixed(2) : '0.00';
     var oversBowled = Math.floor((c.ballsBowled || 0) / 6) + '.' + ((c.ballsBowled || 0) % 6);
     var radar = computePlayerRadarMetrics(p);
+    var clutchObj = computePlayerClutchIndex(p);
 
     var allUnlocked = c.badges || [], topFiveBadges = allUnlocked.slice(-5).reverse(), remainingCount = Math.max(0, allUnlocked.length - 5);
     var badgesHtml = topFiveBadges.length ? topFiveBadges.map(function(b) { return '<span class="badge gold" style="font-size:8px;padding:3px 7px;margin:2px">' + b + '</span>'; }).join('') +
@@ -1955,7 +1956,7 @@ function openPlayerDetail(idx, teamFilter) {
     document.getElementById('playerDetailContent').innerHTML =
         '<div><div style="display:flex;align-items:center;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--border)">' +
         getAvatarHTML(p, 56, 20) +
-        '<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:17px;color:' + safeCol + '">' + p.name + '</h3><span class="badge gold">OVR ' + radar.ovr + ' • WIN ' + winPct + '%</span></div>' +
+        '<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:17px;color:' + safeCol + '">' + p.name + '</h3><span style="display:flex;gap:4px;align-items:center"><span class="badge gold">OVR ' + radar.ovr + '</span><span class="clutch-badge-pill ' + (clutchObj.score >= 78 ? 'tier-elite' : '') + '">CLUTCH ' + clutchObj.score + '</span></span></div>' +
         '<div style="font-size:9px;color:var(--muted);margin-top:3px">🏟️ M: <b>' + (c.matches || 0) + '</b> • 🏆 Wins: <b>' + (c.wins || 0) + '</b> • 🔥 Max Streak: <b>' + (c.maxStreak || 0) + '</b></div>' +
         '<div style="margin-top:5px;display:flex;gap:4px;align-items:center"><span style="font-size:8px;color:var(--muted);font-weight:900">FORM:</span> ' + formHtml + '</div></div></div>' +
 
@@ -2030,6 +2031,15 @@ function toggleSetupMode() {
     document.getElementById('setup1v1Area').style.display = (matchMode === '1v1') ? 'block' : 'none';
     document.getElementById('setupTeamArea').style.display = (matchMode === 'team') ? 'block' : 'none';
     document.getElementById('setupFFAArea').style.display = (matchMode === 'ffa') ? 'block' : 'none';
+    var serEl = document.getElementById('setupSeriesFormat');
+    var flipWrap = document.getElementById('seriesFlipRowWrap');
+    if (serEl) {
+        serEl.style.display = (matchMode === 'ffa') ? 'none' : 'inline-block';
+        if (matchMode === 'ffa') {
+            serEl.value = '1';
+            if (flipWrap) flipWrap.style.display = 'none';
+        }
+    }
     populateSetupSelectors();
 }
 
@@ -2221,7 +2231,7 @@ function startSetupMatch() {
         teamAName = p1.name; teamBName = p2.name;
         teamA = [createMatchPlayerObj(p1)]; teamB = [createMatchPlayerObj(p2)];
     } else if (matchMode === 'team') {
-        teamWicketRule = (gullyRules && gullyRules.lastManStanding) ? 'all_out' : document.getElementById('teamWicketRuleSelect').value;
+        teamWicketRule = document.getElementById('teamWicketRuleSelect').value;
         teamAName = document.getElementById('setupTeamAName').value.trim() || 'Team A';
         teamBName = document.getElementById('setupTeamBName').value.trim() || 'Team B';
         var aIdxs = Array.from(document.querySelectorAll('.teamA-cb:checked')).map(function(cb) { return parseInt(cb.value); });
@@ -2468,11 +2478,13 @@ function extraWd() {
     pushUndoSnapshot();
     var batter = battingTeam[cur], bowler = bowlingTeam[curBowler];
     var addRun = (gullyRules && gullyRules.wideRun === false) ? 0 : 1;
+    var isLegalBall = (gullyRules && gullyRules.reballExtras === false);
     widesCount += addRun; bowler.runsConceded += addRun; partnershipRuns += addRun; overRuns += addRun;
+    if (isLegalBall) { bowler.ballsBowled += 1; partnershipBalls += 1; }
     currOver.push(addRun ? 'WD' : 'WD0');
-    allBalls.push({ label: 'WD', runs: addRun, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
+    allBalls.push({ label: 'WD', runs: addRun, legal: isLegalBall, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('dot'); speakCommentary(pickRandomCommentary('wd'));
-    checkPostBallProgress(true);
+    checkPostBallProgress(!isLegalBall);
 }
 
 function extraNoBall() {
@@ -2481,12 +2493,14 @@ function extraNoBall() {
     var batter = battingTeam[cur], bowler = bowlingTeam[curBowler];
     var addRun = (gullyRules && gullyRules.nbRun === false) ? 0 : 1;
     var allowFH = (gullyRules && gullyRules.freeHit === false) ? false : true;
+    var isLegalBall = (gullyRules && gullyRules.reballExtras === false);
     noBallsCount += addRun; bowler.runsConceded += addRun; partnershipRuns += addRun; overRuns += addRun;
+    if (isLegalBall) { bowler.ballsBowled += 1; partnershipBalls += 1; }
     if (allowFH) isFreeHit = true;
     currOver.push(addRun ? 'NB' : 'NB0');
-    allBalls.push({ label: 'NB', runs: addRun, legal: false, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
+    allBalls.push({ label: 'NB', runs: addRun, legal: isLegalBall, wicket: false, batter: batter.name, bowler: bowler.name, over: formatOvers(getLegalBallsCount()) });
     playSFX('siren'); speakCommentary(pickRandomCommentary('nb'));
-    checkPostBallProgress(true);
+    checkPostBallProgress(!isLegalBall);
 }
 
 function outPlayer() { if (matchActive) document.getElementById('wicketModal').classList.add('open'); }
@@ -2923,6 +2937,9 @@ function openPostMatchSummaryModal(idx) {
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">' +
         '<button class="btn gold uniform-btn" style="background:linear-gradient(135deg,#00e676,#0a84ff);color:#fff" onclick="triggerQuickRematch(' + idx + ')">🔄 REMATCH</button>' +
         '<button class="btn light uniform-btn" onclick="copyMatchSummaryText(' + idx + ')">📋 COPY RESULT</button></div>' +
+        '<div class="share-social-row">' +
+        '<button class="btn uniform-btn btn-whatsapp" onclick="shareMatchToPlatform(' + idx + ',\'whatsapp\')">💬 WHATSAPP</button>' +
+        '<button class="btn uniform-btn btn-telegram" onclick="shareMatchToPlatform(' + idx + ',\'telegram\')">✈️ TELEGRAM</button></div>' +
         '<button class="btn dark uniform-btn" style="margin-top:8px" onclick="closePostMatchSummaryModal()">✓ CONTINUE</button>' +
         '</div></div>';
 
@@ -2931,6 +2948,8 @@ function openPostMatchSummaryModal(idx) {
     loadSavedSquadPresets();
     loadGullyRulesUI();
     loadActiveSeriesData();
+    refreshOfflineQueueCount();
+    setTimeout(function() { flushOfflineSyncQueue(false); }, 1800);
     launchConfetti(26);
 }
 function closePostMatchSummaryModal() { document.getElementById('postMatchSummaryModal').classList.remove('open'); }
@@ -3193,10 +3212,13 @@ function updateMatchUI() {
         document.getElementById('reqRRText').textContent = remBalls > 0 ? ((needed / remBalls) * 6).toFixed(2) : '0.00';
         infoBox.style.display = 'block';
         infoBox.textContent = '🎯 TARGET: ' + targetToWin + ' • Need ' + needed + ' in ' + remBalls + ' balls';
+        renderLiveChaseEquationBox(needed, remBalls);
     } else {
         document.getElementById('rrLabel').textContent = 'PROJ';
         document.getElementById('reqRRText').textContent = maxOvers !== 999 ? Math.round((legalBalls > 0 ? (totalRuns / legalBalls) * 6 : 6) * maxOvers) : totalRuns;
         infoBox.style.display = 'none';
+        var eqBox = document.getElementById('liveChaseEquationBox');
+        if (eqBox) eqBox.style.display = 'none';
     }
 
     updateLiveWinPredictor(totalRuns, legalBalls);
@@ -3934,6 +3956,7 @@ function renderScorecardModalFromRecord(m) {
         buildInningsTableHTML(m.inn2Data, 'var(--cyan)', 'inn2') +
         buildPartnershipsCardHTML(m) +
         auditBtnHtml +
+        (activeScorecardLocalIdx >= 0 ? ('<div class="share-social-row"><button type="button" class="btn uniform-btn btn-whatsapp" onclick="shareMatchToPlatform(' + activeScorecardLocalIdx + ',\'whatsapp\')">💬 WHATSAPP</button><button type="button" class="btn uniform-btn btn-telegram" onclick="shareMatchToPlatform(' + activeScorecardLocalIdx + ',\'telegram\')">✈️ TELEGRAM</button></div>') : '') +
         '<button class="btn light uniform-btn" style="margin-top:10px" onclick="closeScorecard()">← CLOSE</button></div>';
     document.getElementById('scorecardModal').classList.add('open');
     setTimeout(function() { drawScorecardRunRateCurve(m); }, 40);
@@ -4041,7 +4064,7 @@ function renderLeader(statKey) {
                     '<div style="display:flex;justify-content:center">' + getAvatarHTML(p, rank === 1 ? 46 : 38, rank === 1 ? 15 : 12) + '</div>' +
                     '<div class="podium-name">' + p.name + '</div>' +
                     '<div class="podium-val">' + val + '</div>' +
-                    '<div class="podium-sub">' + statLbl + ' • OVR ' + rad.ovr + '</div>' +
+                    '<div class="podium-sub">' + statLbl + ' • OVR ' + rad.ovr + ' • CLUTCH ' + computePlayerClutchIndex(p).score + '</div>' +
                 '</div>';
             }
             podiumBox.innerHTML = buildPodCard(p2, 2, '🥈') + buildPodCard(p1, 1, '👑') + buildPodCard(p3, 3, '🥉');
@@ -4261,6 +4284,24 @@ function ensureLeagueStructure(lg) {
                     lg.byeFinalist = pList[pList.length - 1];
                 }
             }
+        } else if (lg.type === 'multi_group' && pList.length >= 6) {
+            var grpA = [], grpB = [];
+            pList.forEach(function(nm, idx) {
+                if (idx % 2 === 0) grpA.push(nm);
+                else grpB.push(nm);
+            });
+            lg.groups = { A: grpA, B: grpB };
+            var gfIdx = 0;
+            for (var ga = 0; ga < grpA.length; ga++) {
+                for (var gb = ga + 1; gb < grpA.length; gb++) {
+                    lg.fixtures.push({ id: 'fx_ga_' + (++gfIdx), p1: grpA[ga], p2: grpA[gb], played: false, winner: '', scoreSummary: '', stage: 'Group A' });
+                }
+            }
+            for (var g2a = 0; g2a < grpB.length; g2a++) {
+                for (var g2b = g2a + 1; g2b < grpB.length; g2b++) {
+                    lg.fixtures.push({ id: 'fx_gb_' + (++gfIdx), p1: grpB[g2a], p2: grpB[g2b], played: false, winner: '', scoreSummary: '', stage: 'Group B' });
+                }
+            }
         } else {
             var fIdx = 0;
             for (var a = 0; a < pList.length; a++) {
@@ -4412,6 +4453,8 @@ function createLeague() {
     if (!resolvedOvers) return showToast('⚠️ Enter valid overs!');
 
     if (mode === 'team') {
+        var selTypeT = document.getElementById('leagueType').value;
+        if (selTypeT === 'multi_group' && (draftLeagueTeams.length < 6 || draftLeagueTeams.length > 12)) return showToast('⚠️ Multi-Group requires 6 to 12 teams!');
         if (draftLeagueTeams.length < 3) return showToast('⚠️ Add at least 3 teams for a Team Tournament!');
         var teamNames = draftLeagueTeams.map(function(t) { return t.name; });
         var teamsMap = {};
@@ -4441,6 +4484,8 @@ function createLeague() {
         var idx = parseInt(cb.value);
         return players[idx] ? players[idx].name : null;
     }).filter(Boolean);
+    var selType1 = document.getElementById('leagueType').value;
+    if (selType1 === 'multi_group' && (picked.length < 6 || picked.length > 12)) return showToast('⚠️ Multi-Group requires 6 to 12 players!');
     if (picked.length < 3) return showToast('⚠️ Pick at least 3 players');
 
     var newLg = { id: 'lg_' + Date.now(), name: name, mode: '1v1', overs: resolvedOvers, type: document.getElementById('leagueType').value, players: picked, standings: {}, fixtures: [], champion: '' };
@@ -4637,6 +4682,22 @@ function recordLeagueFixtureResult(leagueId, fixtureId, rec) {
             if (f1 && f2 && f1 !== f2) {
                 lg.fixtures.push({ id: 'fx_final_' + Date.now(), p1: f1, p2: f2, played: false, winner: '', scoreSummary: '', stage: 'FINAL' });
                 showToast('🔥 GRAND FINAL UNLOCKED: ' + f1 + ' vs ' + f2 + '!');
+            }
+        }
+        // Multi-Group Crossover Semi-Finals (A#1 vs B#2 & B#1 vs A#2)
+        else if (lg.type === 'multi_group' && lg.groups && lg.groups.A && lg.groups.B) {
+            function sortPool(arr) {
+                return arr.slice().sort(function(x, y) {
+                    var sx = lg.standings[x] || { pts: 0, nrr: 0 }, sy = lg.standings[y] || { pts: 0, nrr: 0 };
+                    if (sy.pts !== sx.pts) return sy.pts - sx.pts;
+                    return sy.nrr - sx.nrr;
+                });
+            }
+            var rA = sortPool(lg.groups.A), rB = sortPool(lg.groups.B);
+            if (rA.length >= 2 && rB.length >= 2) {
+                lg.fixtures.push({ id: 'fx_sf1_' + Date.now(), p1: rA[0], p2: rB[1], played: false, winner: '', scoreSummary: '', stage: 'SF1' });
+                lg.fixtures.push({ id: 'fx_sf2_' + (Date.now() + 1), p1: rB[0], p2: rA[1], played: false, winner: '', scoreSummary: '', stage: 'SF2' });
+                showToast('🔥 CROSSOVER SEMI-FINALS UNLOCKED: ' + rA[0] + ' vs ' + rB[1] + ' & ' + rB[0] + ' vs ' + rA[1] + '!');
             }
         }
         // Case B: Group or Opening Knockout finished with 4+ players -> Unlock SEMI-FINAL 1 & SEMI-FINAL 2
@@ -4852,14 +4913,34 @@ function renderLeagues() {
         var champBanner = lg.champion ? ('<div class="champ-ribbon-stage"><div class="champ-ribbon-badge">🏆 TOURNAMENT CHAMPION</div><div class="champ-name-hero"><span class="champ-crown-anim">👑</span> ' + lg.champion.toUpperCase() + ' <span class="champ-crown-anim">🏆</span></div></div>' + awardsHtml) : '';
 
         var activeLgView = leagueViewModes[lg.id] || (lg.type === 'knockout' ? 'bracket' : 'table');
-        var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:8px">' +
-            '<button type="button" class="btn light ' + (activeLgView === 'table' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'table\')">📊 TABLE</button>' +
-            '<button type="button" class="btn light ' + (activeLgView === 'bracket' ? 'active' : '') + '" style="padding:6px 8px;font-size:9px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'bracket\')">🌿 BRACKET</button>' +
-            '<button type="button" class="btn gold" style="padding:6px 9px;font-size:9px" onclick="exportLeaguePosterPNG(\'' + lg.id + '\')" title="Export Tournament Poster PNG">🖼️ PNG</button></div>';
+        var viewToggleBar = '<div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:5px;margin-bottom:8px">' +
+            '<button type="button" class="btn light ' + (activeLgView === 'table' ? 'active' : '') + '" style="padding:6px 6px;font-size:8.5px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'table\')">📊 TABLE</button>' +
+            '<button type="button" class="btn light ' + (activeLgView === 'bracket' ? 'active' : '') + '" style="padding:6px 6px;font-size:8.5px" onclick="setLeagueViewMode(\'' + lg.id + '\',\'bracket\')">🌿 BRACKET</button>' +
+            '<button type="button" class="btn light" style="padding:6px 7px;font-size:8.5px;border-color:var(--border-hi);color:var(--cyan)" onclick="openNrrSimulatorModal(\'' + lg.id + '\')" title="NRR What-If Simulator">🧮 NRR</button>' +
+            '<button type="button" class="btn gold" style="padding:6px 8px;font-size:8.5px" onclick="exportLeaguePosterPNG(\'' + lg.id + '\')" title="Export Tournament Poster PNG">🖼️ PNG</button></div>';
 
-        var tableViewBody =
+        var groupTablesHtml = '';
+        if (lg.type === 'multi_group' && lg.groups && lg.groups.A && lg.groups.B) {
+            function buildPoolTbl(poolTitle, poolList, accentCol) {
+                var sortedP = poolList.slice().sort(function(a, b) {
+                    var sa = lg.standings[a] || { pts: 0, nrr: 0 }, sb = lg.standings[b] || { pts: 0, nrr: 0 };
+                    if (sb.pts !== sa.pts) return sb.pts - sa.pts;
+                    return sb.nrr - sa.nrr;
+                });
+                var rowsP = sortedP.map(function(pName, rIdx) {
+                    var st = lg.standings[pName] || { p: 0, w: 0, l: 0, nrr: 0, pts: 0 };
+                    var nrrStr = (st.nrr >= 0 ? '+' : '') + (st.nrr || 0).toFixed(2);
+                    var qBadge = rIdx < 2 ? '<span style="color:var(--gold);font-size:8px;margin-left:3px">★Q</span>' : '';
+                    return '<tr><td style="font-weight:900;color:' + (rIdx < 2 ? accentCol : 'var(--text)') + '">' + (rIdx + 1) + '. ' + pName + qBadge + '</td><td>' + st.p + '</td><td>' + st.w + '</td><td>' + st.l + '</td><td style="color:' + (st.nrr >= 0 ? 'var(--emerald)' : 'var(--red)') + '">' + nrrStr + '</td><td><b>' + st.pts + '</b></td></tr>';
+                }).join('');
+                return '<div style="font-size:8.5px;font-weight:900;color:' + accentCol + ';margin:6px 0 3px;letter-spacing:0.8px">' + poolTitle + ' (TOP 2 → CROSSOVER SF)</div>' +
+                    '<table class="pro-score-table" style="margin-bottom:8px"><thead><tr><th>' + (isTeamLg ? 'TEAM' : 'PLAYER') + '</th><th>P</th><th>W</th><th>L</th><th>NRR</th><th>PTS</th></tr></thead><tbody>' + rowsP + '</tbody></table>';
+            }
+            groupTablesHtml = buildPoolTbl('GROUP A', lg.groups.A, 'var(--gold)') + buildPoolTbl('GROUP B', lg.groups.B, 'var(--cyan)');
+        }
+        var tableViewBody = (groupTablesHtml || (
             '<div style="font-size:9px;font-weight:900;color:var(--cyan);margin-bottom:4px">📊 POINTS TABLE (WITH NRR)</div>' +
-            '<table class="pro-score-table" style="margin-bottom:10px"><thead><tr><th>' + (isTeamLg ? 'TEAM' : 'PLAYER') + '</th><th>P</th><th>W</th><th>L</th><th>NRR</th><th>PTS</th></tr></thead><tbody>' + tableRows + '</tbody></table>' +
+            '<table class="pro-score-table" style="margin-bottom:10px"><thead><tr><th>' + (isTeamLg ? 'TEAM' : 'PLAYER') + '</th><th>P</th><th>W</th><th>L</th><th>NRR</th><th>PTS</th></tr></thead><tbody>' + tableRows + '</tbody></table>')) +
             '<div style="font-size:9px;font-weight:900;color:var(--gold);margin-bottom:5px">⚔️ TOURNAMENT FIXTURES</div>' +
             '<div style="max-height:195px;overflow-y:auto">' + fixturesHtml + '</div>';
 
@@ -5223,6 +5304,7 @@ function startHostingRoom(silent) {
     pushLiveRoomUpdate(false);
     startRoomReactionsListener(hostRoomCode);
     startLivePollListener(hostRoomCode, 'host');
+    startLiveChantsListener(hostRoomCode, 'host');
     if (!silent) showToast('📡 Room #' + hostRoomCode + ' Ready!');
 }
 
@@ -5279,6 +5361,7 @@ function pushLiveRoomUpdate(isPaused) {
             overs: formatOvers(legalBalls) + '/' + (maxOvers === 999 ? '∞' : maxOvers),
             crr: crr,
             targetInfo: targetInfo,
+            chaseEquation: (isSecondInnings && matchMode !== 'ffa' && maxOvers !== 999) ? computeLiveChaseEquationText(Math.max(0, targetToWin - totalRuns), Math.max(0, (isSuperOver ? 6 : maxOvers * 6) - legalBalls)) : '',
             winProbA: winProb.probA,
             winProbB: winProb.probB,
             winLabelA: winProb.labelA,
@@ -5345,10 +5428,12 @@ function openFullSpectatorScreen(code, strictMode) {
     closeSpectatorHub();
     startRoomReactionsListener(code);
     startLivePollListener(code, 'spectator');
+    startLiveChantsListener(code, 'spectator');
     loadSpectatorMultiRoomSwitcher(code);
     if (!database) return;
     if (fullSpectatorRoomRef) fullSpectatorRoomRef.off();
     stopLivePollListener();
+    stopLiveChantsListener();
     fullSpectatorRoomRef = database.ref('live_rooms/' + code);
     fullSpectatorRoomRef.on('value', function(snap) {
         var r = snap.val();
@@ -5385,6 +5470,7 @@ function openFullSpectatorScreen(code, strictMode) {
             '<div class="jumbo-score">' + (r.score || '0/0') + '</div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:13px;font-weight:900;color:var(--cyan)">OVERS: ' + (r.overs || '0.0') + '</span><span style="font-size:10px;font-weight:900;color:var(--emerald)">' + (r.targetInfo || '') + '</span></div>' +
             specWinBarHtml +
+            (r.chaseEquation ? ('<div class="chase-eq-strip" style="margin-top:8px"><span style="font-size:8px;color:var(--gold);letter-spacing:0.8px">LIVE CHASE EQUATION</span><span>' + r.chaseEquation + '</span></div>') : '') +
             '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.15);font-size:11px">' +
             '<div>🏏 <b>' + (r.striker || '-') + ' *</b></div>' +
             (r.nonStriker ? '<div style="margin-top:3px;opacity:0.85">🏃 ' + r.nonStriker + '</div>' : '') +
@@ -5400,7 +5486,7 @@ function openFullSpectatorScreen(code, strictMode) {
             : '<div class="glass" style="text-align:center;padding:20px;font-size:10px;color:var(--muted)">Live scorecard syncs automatically on the next ball...</div>';
 
         document.getElementById('tvSpecLiveBody').innerHTML = specTabsHtml +
-            '<div id="specLivePane" style="display:' + (liveTabActive ? 'block' : 'none') + '">' + liveViewHtml + buildSpectatorPollCardHTML(code, r.teamA, r.teamB) + '</div>' +
+            '<div id="specLivePane" style="display:' + (liveTabActive ? 'block' : 'none') + '">' + liveViewHtml + buildSpectatorPollCardHTML(code, r.teamA, r.teamB) + buildSpectatorChantWallHTML(code) + '</div>' +
             '<div id="specScorecardPane" style="display:' + (!liveTabActive ? 'block' : 'none') + '">' + specScorecardHtml + '</div>';
     });
 }
@@ -5492,10 +5578,16 @@ function cloudBackup(silent) {
         totalAllTimeMatches: totalAllTimeMatches,
         updatedAt: new Date().toLocaleString()
     };
+    if (!navigator.onLine) {
+        enqueueOfflineSyncTask('user_backup', 'user_backups/' + key, payload);
+        if (!silent) showToast('📦 Offline — Backup queued in IndexedDB (auto-syncs online)');
+        return;
+    }
     database.ref('user_backups/' + key).set(payload).then(function() {
         if (!silent) showToast('☁️ Cloud Backup Complete!');
     }).catch(function(err) {
-        if (!silent) showToast('⚠️ Backup failed: ' + err.message);
+        enqueueOfflineSyncTask('user_backup', 'user_backups/' + key, payload);
+        if (!silent) showToast('📦 Network weak — Backup queued for auto-sync');
     });
 }
 
@@ -6143,7 +6235,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v20.0';
+var APP_BUILD_VERSION = 'v21.0';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -7147,21 +7239,21 @@ function applyDraftedTeamsToSetup() {
    6. Tournament Points Table & Bracket HD Poster (PNG Export)
    ========================================================================== */
 
-var gullyRules = { wideRun: true, nbRun: true, freeHit: true, lastManStanding: false };
+var gullyRules = { wideRun: true, nbRun: true, freeHit: true, reballExtras: true };
 
 function loadGullyRulesUI() {
     try {
-        var raw = localStorage.getItem('cc_gully_rules_v20');
+        var raw = localStorage.getItem('cc_gully_rules_v21');
         if (raw) gullyRules = Object.assign(gullyRules, JSON.parse(raw) || {});
     } catch (e) {}
     var elW = document.getElementById('ruleWideRun');
     var elN = document.getElementById('ruleNbRun');
     var elF = document.getElementById('ruleFreeHit');
-    var elL = document.getElementById('ruleLastMan');
+    var elR = document.getElementById('ruleReballExtras');
     if (elW) elW.checked = gullyRules.wideRun !== false;
     if (elN) elN.checked = gullyRules.nbRun !== false;
     if (elF) elF.checked = gullyRules.freeHit !== false;
-    if (elL) elL.checked = !!gullyRules.lastManStanding;
+    if (elR) elR.checked = gullyRules.reballExtras !== false;
 
     var serSel = document.getElementById('setupSeriesFormat');
     if (serSel && !serSel.getAttribute('data-bound')) {
@@ -7177,14 +7269,14 @@ function saveGullyRulesFromUI() {
     var elW = document.getElementById('ruleWideRun');
     var elN = document.getElementById('ruleNbRun');
     var elF = document.getElementById('ruleFreeHit');
-    var elL = document.getElementById('ruleLastMan');
+    var elR = document.getElementById('ruleReballExtras');
     gullyRules = {
         wideRun: elW ? !!elW.checked : true,
         nbRun: elN ? !!elN.checked : true,
         freeHit: elF ? !!elF.checked : true,
-        lastManStanding: elL ? !!elL.checked : false
+        reballExtras: elR ? !!elR.checked : true
     };
-    safeLocalStorageSet('cc_gully_rules_v20', JSON.stringify(gullyRules));
+    safeLocalStorageSet('cc_gully_rules_v21', JSON.stringify(gullyRules));
 }
 
 var activeSeriesData = null;
@@ -7751,6 +7843,476 @@ function exportLeaguePosterPNG(lgId) {
     document.body.removeChild(a);
     showToast('🖼️ HD Tournament Poster Downloaded (PNG)!');
 }
+
+
+/* ==========================================================================
+   V21 PRO MAX ENGINES
+   1. Live Chase Equation & Required Boundary Calculator
+   2. Spectator Live Chat / Quick Chant Wall (Moderated + Host Ticker)
+   3. Player Consistency & Clutch Rating Index (0–100)
+   4. Tournament NRR "What-If" Simulator Modal
+   5. Automated WhatsApp / Telegram Match Result Card Generator
+   6. Full Offline IndexedDB Sync Queue
+   ========================================================================== */
+
+function computeLiveChaseEquationText(needed, remBalls) {
+    if (needed <= 0) return 'TARGET REACHED! 🏆';
+    if (remBalls <= 0) return 'INNINGS COMPLETE';
+    var rrr = ((needed / remBalls) * 6).toFixed(2);
+    if (needed > remBalls * 6) {
+        return 'Need ' + needed + ' off ' + remBalls + 'b • Virtually out of reach (RRR ' + rrr + ')';
+    }
+    var sixes = 0, fours = 0, singles = needed;
+    if (needed >= remBalls * 2) {
+        sixes = Math.min(remBalls, Math.floor(needed / 6));
+        var rem1 = needed - sixes * 6;
+        fours = Math.min(remBalls - sixes, Math.floor(rem1 / 4));
+        singles = Math.max(0, rem1 - fours * 4);
+    } else if (needed >= 10) {
+        sixes = Math.min(Math.floor(remBalls / 3), Math.floor(needed / 10));
+        var rem2 = needed - sixes * 6;
+        fours = Math.min(Math.floor((remBalls - sixes) / 2), Math.floor(rem2 / 6));
+        singles = Math.max(0, rem2 - fours * 4);
+    }
+    var parts = [];
+    if (sixes > 0) parts.push(sixes + '×6s');
+    if (fours > 0) parts.push(fours + '×4s');
+    if (singles > 0) parts.push(singles + ' singles');
+    return 'Need ' + needed + ' in ' + remBalls + 'b • e.g. ' + (parts.join(' + ') || (needed + ' runs')) + ' (RRR ' + rrr + ')';
+}
+
+function renderLiveChaseEquationBox(needed, remBalls) {
+    var box = document.getElementById('liveChaseEquationBox');
+    if (!box) return;
+    if (!isSecondInnings || matchMode === 'ffa' || maxOvers === 999 || needed <= 0 || remBalls <= 0) {
+        box.style.display = 'none';
+        return;
+    }
+    var rrr = ((needed / remBalls) * 6).toFixed(2);
+    var minSixes = Math.ceil(needed / 6);
+    var minFours = Math.ceil(needed / 4);
+    var summary = computeLiveChaseEquationText(needed, remBalls);
+    box.style.display = 'flex';
+    box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        '<span style="font-size:7.5px;font-weight:900;color:var(--gold);letter-spacing:0.9px">CHASE BOUNDARY CALCULATOR</span>' +
+        '<span style="font-size:7.5px;font-weight:900;color:var(--cyan)">RRR ' + rrr + '</span></div>' +
+        '<div style="font-size:9.5px;font-weight:800">' + summary + '</div>' +
+        '<div class="chase-eq-pills">' +
+        '<span class="chase-eq-pill">ALL 6s: ' + minSixes + ' hits</span>' +
+        '<span class="chase-eq-pill">ALL 4s: ' + minFours + ' hits</span>' +
+        '<span class="chase-eq-pill">' + (needed / remBalls).toFixed(2) + ' runs/ball</span></div>';
+}
+
+var liveChantsRef = null;
+var latestRoomChants = [];
+var lastChantSentAt = 0;
+var PRESET_CRICKET_CHANTS = ['Shot! 🔥', 'Sixer! 🚀', 'Out! 🎯', 'Super Over! ⚡', 'Come on! 💪', 'Clutch! 👑'];
+
+function sanitizeChantMessage(raw) {
+    var s = String(raw || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 45);
+    if (!s) return '';
+    var blocked = /\b(fuck|shit|bitch|asshole|huththa|pakaya|kariya|ponnaya|wesige)\b/i;
+    if (blocked.test(s)) return '***';
+    return s;
+}
+
+function buildSpectatorChantWallHTML(code) {
+    var presetBtns = PRESET_CRICKET_CHANTS.map(function(ch) {
+        var safe = ch.replace(/'/g, "\\'");
+        return '<button type="button" class="btn light chant-preset-btn" onclick="sendSpectatorChant(\'' + code + '\',\'' + safe + '\')">' + ch + '</button>';
+    }).join('');
+
+    var feedHtml = latestRoomChants.length ? latestRoomChants.slice(-10).reverse().map(function(item) {
+        return '<div class="chant-feed-item"><span><b style="color:var(--gold)">' + (item.sender || 'Fan') + ':</b> ' + item.text + '</span><span style="font-size:7.5px;color:var(--muted)">LIVE</span></div>';
+    }).join('') : '<div style="font-size:8.5px;color:var(--muted);text-align:center;padding:8px">Tap a quick chant or cheer your team!</div>';
+
+    return '<div id="specChantWallCard" class="spec-chant-card">' +
+        '<div class="flagship-eyebrow" style="margin-bottom:2px">LIVE FAN CHANT WALL</div>' +
+        '<div class="chant-preset-row">' + presetBtns + '</div>' +
+        '<div style="display:flex;gap:6px">' +
+        '<input type="text" id="specChantInput" placeholder="Cheer in 45 chars..." maxlength="45" style="flex:1;padding:7px 9px;font-size:10px;margin:0">' +
+        '<button type="button" class="btn gold" style="padding:7px 12px;font-size:9px" onclick="submitCustomSpectatorChant(\'' + code + '\')">SEND</button></div>' +
+        '<div id="specChantFeedList" class="chant-feed-list">' + feedHtml + '</div></div>';
+}
+
+function submitCustomSpectatorChant(code) {
+    var inp = document.getElementById('specChantInput');
+    if (!inp) return;
+    var msg = sanitizeChantMessage(inp.value);
+    if (!msg) return;
+    inp.value = '';
+    sendSpectatorChant(code, msg);
+}
+
+function sendSpectatorChant(code, text) {
+    if (!database || !code) return showToast('⚠️ Cloud connection required');
+    var now = Date.now();
+    if (now - lastChantSentAt < 2200) return showToast('⏳ Slow down! Wait 2s before next chant');
+    var clean = sanitizeChantMessage(text);
+    if (!clean || clean === '***') return showToast('⚠️ Keep fan chants clean!');
+    lastChantSentAt = now;
+    var senderName = (currentGmailUser ? currentGmailUser.split('@')[0] : 'Fan').slice(0, 14);
+    try {
+        database.ref('live_room_chants/' + code).push({ sender: senderName, text: clean, ts: now });
+    } catch (e) {}
+}
+
+function startLiveChantsListener(code, role) {
+    stopLiveChantsListener();
+    if (!database || !code) return;
+    liveChantsRef = database.ref('live_room_chants/' + code).limitToLast(15);
+    liveChantsRef.on('value', function(snap) {
+        var val = snap.val();
+        var arr = [];
+        if (val) {
+            Object.keys(val).forEach(function(k) {
+                if (val[k] && val[k].text) arr.push(val[k]);
+            });
+            arr.sort(function(a, b) { return (a.ts || 0) - (b.ts || 0); });
+        }
+        latestRoomChants = arr;
+
+        var feedEl = document.getElementById('specChantFeedList');
+        if (feedEl) {
+            feedEl.innerHTML = arr.length ? arr.slice(-10).reverse().map(function(item) {
+                return '<div class="chant-feed-item"><span><b style="color:var(--gold)">' + (item.sender || 'Fan') + ':</b> ' + item.text + '</span><span style="font-size:7.5px;color:var(--muted)">LIVE</span></div>';
+            }).join('') : '<div style="font-size:8.5px;color:var(--muted);text-align:center;padding:8px">Tap a quick chant or cheer your team!</div>';
+        }
+
+        var hostTick = document.getElementById('hostLiveChantTicker');
+        if (hostTick && role === 'host') {
+            if (arr.length) {
+                var latest = arr[arr.length - 1];
+                hostTick.style.display = 'block';
+                hostTick.textContent = '📣 FAN WALL • ' + (latest.sender || 'Fan') + ': ' + latest.text;
+            } else {
+                hostTick.style.display = 'none';
+            }
+        }
+    });
+}
+
+function stopLiveChantsListener() {
+    if (liveChantsRef) {
+        try { liveChantsRef.off(); } catch (e) {}
+        liveChantsRef = null;
+    }
+    latestRoomChants = [];
+    var hostTick = document.getElementById('hostLiveChantTicker');
+    if (hostTick) hostTick.style.display = 'none';
+}
+
+function computePlayerClutchIndex(p) {
+    if (!p || !p.career) return { score: 50, tier: 'RISING' };
+    var c = p.career;
+    var matches = Math.max(0, c.matches || 0);
+    if (matches === 0) return { score: 50, tier: 'RISING' };
+
+    var winRate = (c.wins || 0) / matches;
+    var sr = c.balls ? ((c.runs || 0) / c.balls) * 100 : 100;
+    var econ = c.ballsBowled ? ((c.runsConceded || 0) / c.ballsBowled) * 6 : 8.0;
+    var streakBonus = Math.min(12, (c.maxStreak || 0) * 2.5);
+
+    var chaseWins = 0, notOutFinishes = 0;
+    (matchHistory || []).slice(0, 30).forEach(function(m) {
+        if (!m || !m.inn2Data || !Array.isArray(m.inn2Data.batting)) return;
+        var bRec = m.inn2Data.batting.find(function(x) { return matchPlayerIdentity(x, p); });
+        if (bRec && m.winner && m.winner.indexOf(m.teamB) === 0) {
+            chaseWins++;
+            if (!bRec.out) notOutFinishes++;
+        }
+    });
+
+    var raw = 42
+        + (winRate * 24)
+        + Math.min(14, Math.max(-8, (sr - 110) * 0.14))
+        + Math.min(10, Math.max(-6, (8.5 - econ) * 2.0))
+        + streakBonus
+        + Math.min(10, chaseWins * 2.5 + notOutFinishes * 2);
+
+    var score = Math.min(99, Math.max(25, Math.round(raw)));
+    var tier = score >= 82 ? 'ELITE' : (score >= 68 ? 'CLUTCH' : (score >= 52 ? 'STEADY' : 'RISING'));
+    return { score: score, tier: tier };
+}
+
+var activeNrrSimLeagueId = '';
+
+function openNrrSimulatorModal(lgId) {
+    var lg = leagues.find(function(x) { return x.id === lgId; });
+    if (!lg) return showToast('⚠️ League not found');
+    ensureLeagueStructure(lg);
+    activeNrrSimLeagueId = lgId;
+
+    var names = Object.keys(lg.standings || {});
+    if (names.length < 2) return showToast('⚠️ Need at least 2 teams in standings');
+    var ranked = names.slice().sort(function(a, b) {
+        if (lg.standings[b].pts !== lg.standings[a].pts) return lg.standings[b].pts - lg.standings[a].pts;
+        return lg.standings[b].nrr - lg.standings[a].nrr;
+    });
+
+    var opts = ranked.map(function(nm, i) {
+        var st = lg.standings[nm];
+        return '<option value="' + nm.replace(/"/g, '&quot;') + '">#' + (i + 1) + ' ' + nm + ' (NRR ' + (st.nrr >= 0 ? '+' : '') + Number(st.nrr || 0).toFixed(2) + ')</option>';
+    }).join('');
+
+    var defaultTeam = ranked[Math.min(2, ranked.length - 1)];
+    var defaultRival = ranked[Math.min(1, ranked.length - 1)];
+    var defOv = lg.overs || 5;
+
+    document.getElementById('nrrSimBody').innerHTML =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">' +
+        '<div><label style="font-size:8px;font-weight:900;color:var(--gold)">YOUR TEAM</label><select id="nrrSimTeam" style="padding:7px;font-size:9.5px;margin-top:3px" onchange="runNrrSimulation()">' + opts + '</select></div>' +
+        '<div><label style="font-size:8px;font-weight:900;color:var(--cyan)">OVERTAKE RIVAL</label><select id="nrrSimRival" style="padding:7px;font-size:9.5px;margin-top:3px" onchange="runNrrSimulation()">' + opts + '</select></div></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px">' +
+        '<div><label style="font-size:8px;font-weight:900;color:var(--muted)">MATCH OVERS</label><input type="number" id="nrrSimOvers" value="' + defOv + '" min="1" max="50" style="padding:7px;font-size:10px;margin-top:3px" oninput="runNrrSimulation()"></div>' +
+        '<div><label style="font-size:8px;font-weight:900;color:var(--muted)">SCENARIO</label><select id="nrrSimScenario" style="padding:7px;font-size:9.5px;margin-top:3px" onchange="runNrrSimulation()"><option value="bat1">Batting 1st (Defend)</option><option value="chase">Chasing Target</option></select></div></div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px">' +
+        '<div><label id="nrrSimIn1Lbl" style="font-size:8px;font-weight:900;color:var(--muted)">YOUR SCORE (RUNS)</label><input type="number" id="nrrSimScoreA" value="' + (defOv * 10) + '" min="1" style="padding:7px;font-size:10px;margin-top:3px" oninput="runNrrSimulation()"></div>' +
+        '<div><label id="nrrSimIn2Lbl" style="font-size:8px;font-weight:900;color:var(--muted)">OPPONENT SCORE</label><input type="number" id="nrrSimScoreB" value="' + Math.max(1, defOv * 8) + '" min="0" style="padding:7px;font-size:10px;margin-top:3px" oninput="runNrrSimulation()"></div></div>' +
+        '<div id="nrrSimOutput" class="nrr-result-card"></div>';
+
+    document.getElementById('nrrSimTeam').value = defaultTeam;
+    document.getElementById('nrrSimRival').value = defaultRival;
+    document.getElementById('nrrSimulatorModal').classList.add('open');
+    runNrrSimulation();
+}
+
+function closeNrrSimulatorModal() {
+    var m = document.getElementById('nrrSimulatorModal');
+    if (m) m.classList.remove('open');
+}
+
+function runNrrSimulation() {
+    var lg = leagues.find(function(x) { return x.id === activeNrrSimLeagueId; });
+    if (!lg) return;
+    var tName = (document.getElementById('nrrSimTeam') || {}).value;
+    var rName = (document.getElementById('nrrSimRival') || {}).value;
+    var ov = Math.max(1, parseInt((document.getElementById('nrrSimOvers') || {}).value, 10) || lg.overs || 5);
+    var scen = (document.getElementById('nrrSimScenario') || {}).value || 'bat1';
+    var in1 = Math.max(0, parseInt((document.getElementById('nrrSimScoreA') || {}).value, 10) || 0);
+    var in2 = Math.max(0, parseFloat((document.getElementById('nrrSimScoreB') || {}).value) || 0);
+
+    var lbl1 = document.getElementById('nrrSimIn1Lbl'), lbl2 = document.getElementById('nrrSimIn2Lbl');
+    if (lbl1) lbl1.textContent = scen === 'bat1' ? 'YOUR SCORE (RUNS)' : 'TARGET TO CHASE';
+    if (lbl2) lbl2.textContent = scen === 'bat1' ? 'OPPONENT SCORE' : 'OVERS TAKEN (e.g. 3.2)';
+
+    var st = lg.standings[tName] || { runsFor: 0, ballsFor: 0, runsAgainst: 0, ballsAgainst: 0, nrr: 0 };
+    var rv = lg.standings[rName] || { nrr: 0 };
+    var targetNrr = Number(rv.nrr || 0);
+    var quotaBalls = ov * 6;
+
+    function calcNrr(rf, bf, ra, ba) {
+        var fr = bf > 0 ? (rf / bf) * 6 : 0;
+        var ar = ba > 0 ? (ra / ba) * 6 : 0;
+        return +(fr - ar).toFixed(3);
+    }
+
+    var projNrr = 0, reqAdvice = '';
+    if (scen === 'bat1') {
+        projNrr = calcNrr((st.runsFor || 0) + in1, (st.ballsFor || 0) + quotaBalls, (st.runsAgainst || 0) + Math.round(in2), (st.ballsAgainst || 0) + quotaBalls);
+        var neededMargin = null;
+        for (var opp = in1 - 1; opp >= 0; opp--) {
+            var testNrr = calcNrr((st.runsFor || 0) + in1, (st.ballsFor || 0) + quotaBalls, (st.runsAgainst || 0) + opp, (st.ballsAgainst || 0) + quotaBalls);
+            if (testNrr > targetNrr) { neededMargin = in1 - opp; break; }
+        }
+        reqAdvice = neededMargin !== null
+            ? ('Defending ' + in1 + ', win by at least <b style="color:var(--gold)">' + neededMargin + ' run' + (neededMargin === 1 ? '' : 's') + '</b> to pass ' + rName + '!')
+            : ('Even bowling them out for 0 won\'t pass ' + rName + ' with a total of ' + in1 + ' — aim higher!');
+    } else {
+        var chaseBalls = Math.max(1, Math.min(quotaBalls, Math.round(in2 * 6)));
+        projNrr = calcNrr((st.runsFor || 0) + in1, (st.ballsFor || 0) + chaseBalls, (st.runsAgainst || 0) + Math.max(0, in1 - 1), (st.ballsAgainst || 0) + quotaBalls);
+        var maxChaseBalls = null;
+        for (var cb = quotaBalls; cb >= 1; cb--) {
+            var testNrr2 = calcNrr((st.runsFor || 0) + in1, (st.ballsFor || 0) + cb, (st.runsAgainst || 0) + Math.max(0, in1 - 1), (st.ballsAgainst || 0) + quotaBalls);
+            if (testNrr2 > targetNrr) { maxChaseBalls = cb; break; }
+        }
+        reqAdvice = maxChaseBalls !== null
+            ? ('Chase ' + in1 + ' in <b style="color:var(--gold)">' + formatOvers(maxChaseBalls) + ' overs or fewer</b> to overtake ' + rName + '!')
+            : ('Chasing ' + in1 + ' cannot overtake ' + rName + '\'s NRR in 1 match.');
+    }
+
+    var passes = projNrr > targetNrr;
+    var outEl = document.getElementById('nrrSimOutput');
+    if (outEl) {
+        outEl.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center">' +
+            '<div><div style="font-size:8px;color:var(--muted);font-weight:900">PROJECTED NEW NRR</div>' +
+            '<div style="font-size:22px;font-family:\'Space Grotesk\',sans-serif;font-weight:900;color:' + (passes ? 'var(--emerald)' : 'var(--gold)') + '">' + (projNrr >= 0 ? '+' : '') + projNrr.toFixed(2) + '</div></div>' +
+            '<span class="badge ' + (passes ? 'gold' : 'dark') + '" style="font-size:8.5px">' + (passes ? '✓ OVERTAKES RIVAL' : 'BELOW RIVAL') + '</span></div>' +
+            '<div style="font-size:9.5px;color:#cbd5e1;margin-top:8px;line-height:1.45">' + reqAdvice + '</div>';
+    }
+}
+
+function buildFormattedSocialMatchText(m) {
+    if (!m) return '';
+    var mvp = m.mvp || computeMatchMVP(m);
+    var appUrl = (window.location && window.location.origin && window.location.origin.indexOf('http') === 0)
+        ? (window.location.origin + window.location.pathname)
+        : 'https://lakiyaz.github.io/CricClash/';
+
+    var lines = [
+        '🏏 *CRIC CLASH — MATCH RESULT*',
+        '━━━━━━━━━━━━━━━━━━',
+        '⚔️ *' + m.teamA + ' vs ' + m.teamB + '*',
+        '🏆 *' + (m.winner || 'Completed') + '* (' + (m.margin || '') + ')',
+        '',
+        '📊 *SCORE SUMMARY*',
+        '• ' + m.teamA + ': ' + (m.inn1Score || '-'),
+        (m.inn2Score ? ('• ' + m.teamB + ': ' + m.inn2Score) : ''),
+        '',
+        '🏅 *Player of the Match:* ' + mvp.name + ' (' + mvp.runs + 'R, ' + mvp.wkts + 'W)',
+        '📅 ' + (m.date || ''),
+        '🔗 Track live scores: ' + appUrl
+    ].filter(function(l) { return l !== ''; });
+    return lines.join('\n');
+}
+
+function shareMatchToPlatform(idx, platform) {
+    var m = matchHistory[idx];
+    if (!m) return showToast('⚠️ Match record not found');
+    var txt = buildFormattedSocialMatchText(m);
+    var appUrl = (window.location && window.location.origin && window.location.origin.indexOf('http') === 0)
+        ? (window.location.origin + window.location.pathname)
+        : 'https://lakiyaz.github.io/CricClash/';
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        try { navigator.clipboard.writeText(txt); } catch (e) {}
+    }
+
+    var shareUrl = '';
+    if (platform === 'whatsapp') {
+        shareUrl = 'https://wa.me/?text=' + encodeURIComponent(txt);
+    } else if (platform === 'telegram') {
+        shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(appUrl) + '&text=' + encodeURIComponent(txt);
+    }
+    if (shareUrl) {
+        window.open(shareUrl, '_blank', 'noopener,noreferrer');
+        showToast(platform === 'whatsapp' ? '💬 Opening WhatsApp Share...' : '✈️ Opening Telegram Share...');
+    }
+}
+
+var OFFLINE_IDB_NAME = 'CricClashOfflineQueueDB';
+var OFFLINE_IDB_STORE = 'sync_queue';
+var offlineSyncInProgress = false;
+
+function openOfflineSyncDB(cb) {
+    if (!window.indexedDB) { cb(null); return; }
+    try {
+        var req = indexedDB.open(OFFLINE_IDB_NAME, 1);
+        req.onupgradeneeded = function(ev) {
+            var db = ev.target.result;
+            if (!db.objectStoreNames.contains(OFFLINE_IDB_STORE)) {
+                db.createObjectStore(OFFLINE_IDB_STORE, { keyPath: 'id', autoIncrement: true });
+            }
+        };
+        req.onsuccess = function(ev) { cb(ev.target.result); };
+        req.onerror = function() { cb(null); };
+    } catch (e) { cb(null); }
+}
+
+function updateOfflineQueueStatusBadge(pendingCount, isSyncing) {
+    var lbl = document.getElementById('storageSyncLabel');
+    var dot = document.getElementById('storageSyncDot');
+    if (!lbl) return;
+    if (isSyncing) {
+        lbl.textContent = 'SYNCING ' + pendingCount + '...';
+        if (dot) dot.style.background = '#f5c542';
+    } else if (!navigator.onLine) {
+        lbl.textContent = pendingCount > 0 ? ('OFFLINE • ' + pendingCount + ' QUEUED') : 'OFFLINE MODE';
+        if (dot) dot.style.background = '#f43f5e';
+    } else if (pendingCount > 0) {
+        lbl.textContent = pendingCount + ' QUEUED (TAP SYNC)';
+        if (dot) dot.style.background = '#f59e0b';
+    } else {
+        lbl.textContent = 'CLOUD READY';
+        if (dot) dot.style.background = '#34d399';
+    }
+}
+
+function enqueueOfflineSyncTask(type, path, payload) {
+    openOfflineSyncDB(function(db) {
+        if (!db) return;
+        try {
+            var tx = db.transaction(OFFLINE_IDB_STORE, 'readwrite');
+            var store = tx.objectStore(OFFLINE_IDB_STORE);
+            store.add({ type: type, path: path, payload: JSON.parse(JSON.stringify(payload)), createdAt: Date.now() });
+            tx.oncomplete = function() { refreshOfflineQueueCount(); };
+        } catch (e) {}
+    });
+}
+
+function refreshOfflineQueueCount() {
+    openOfflineSyncDB(function(db) {
+        if (!db) { updateOfflineQueueStatusBadge(0, false); return; }
+        try {
+            var tx = db.transaction(OFFLINE_IDB_STORE, 'readonly');
+            var req = tx.objectStore(OFFLINE_IDB_STORE).count();
+            req.onsuccess = function() { updateOfflineQueueStatusBadge(req.result || 0, false); };
+        } catch (e) {}
+    });
+}
+
+function flushOfflineSyncQueue(manualTrigger) {
+    if (offlineSyncInProgress) return;
+    if (!navigator.onLine) {
+        refreshOfflineQueueCount();
+        if (manualTrigger) showToast('📶 Offline — queued matches will auto-sync when signal returns');
+        return;
+    }
+    if (!database) return;
+
+    openOfflineSyncDB(function(db) {
+        if (!db) return;
+        try {
+            var tx = db.transaction(OFFLINE_IDB_STORE, 'readonly');
+            var req = tx.objectStore(OFFLINE_IDB_STORE).getAll();
+            req.onsuccess = function() {
+                var items = req.result || [];
+                if (!items.length) {
+                    updateOfflineQueueStatusBadge(0, false);
+                    if (manualTrigger) showToast('✅ All data synced with Cloud!');
+                    return;
+                }
+                offlineSyncInProgress = true;
+                updateOfflineQueueStatusBadge(items.length, true);
+                var syncedCount = 0;
+
+                function processNext(idx) {
+                    if (idx >= items.length) {
+                        offlineSyncInProgress = false;
+                        refreshOfflineQueueCount();
+                        if (syncedCount > 0) showToast('☁️ Auto-synced ' + syncedCount + ' offline record' + (syncedCount > 1 ? 's' : '') + '!');
+                        return;
+                    }
+                    var it = items[idx];
+                    var op = (it.type === 'public_match')
+                        ? database.ref(it.path).push(it.payload)
+                        : database.ref(it.path).set(it.payload);
+
+                    op.then(function() {
+                        syncedCount++;
+                        openOfflineSyncDB(function(db2) {
+                            if (db2) {
+                                try {
+                                    var dtx = db2.transaction(OFFLINE_IDB_STORE, 'readwrite');
+                                    dtx.objectStore(OFFLINE_IDB_STORE).delete(it.id);
+                                } catch (e) {}
+                            }
+                            processNext(idx + 1);
+                        });
+                    }).catch(function() {
+                        processNext(idx + 1);
+                    });
+                }
+                processNext(0);
+            };
+        } catch (e) { offlineSyncInProgress = false; }
+    });
+}
+
+window.addEventListener('online', function() { flushOfflineSyncQueue(false); });
+window.addEventListener('offline', function() { refreshOfflineQueueCount(); });
 
 window.addEventListener('DOMContentLoaded', function() {
     loadPersistentData();

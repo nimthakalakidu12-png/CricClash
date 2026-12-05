@@ -3538,3 +3538,142 @@ body.theme-pearl .series-scoreline-box {
   background: linear-gradient(135deg, #fde68a, var(--gold));
   box-shadow: 0 0 26px rgba(226, 190, 103, 0.65);
 }
+
+/* ==========================================================================
+   V21 PRO MAX — CHANT WALL, CHASE BOUNDARY EQUATION, CLUTCH INDEX,
+   MULTI-GROUP POOLS, NRR SIMULATOR, WHATSAPP/TELEGRAM SHARE & OFFLINE QUEUE
+   ========================================================================== */
+
+.chase-eq-strip {
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(226, 190, 103, 0.14), rgba(96, 165, 250, 0.10));
+  border: 1px solid rgba(226, 190, 103, 0.34);
+  font-size: 9px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chase-eq-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+.chase-eq-pill {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 8px;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.host-chant-ticker {
+  margin-top: 6px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: rgba(52, 211, 153, 0.10);
+  border: 1px solid rgba(52, 211, 153, 0.30);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #a7f3d0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spec-chant-card {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: rgba(10, 13, 24, 0.86);
+  border: 1px solid var(--border);
+}
+body.theme-pearl .spec-chant-card {
+  background: rgba(255, 255, 255, 0.94);
+}
+.chant-preset-row {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 5px 0 7px;
+  scrollbar-width: none;
+}
+.chant-preset-row::-webkit-scrollbar { display: none; }
+.chant-preset-btn {
+  padding: 5px 9px !important;
+  font-size: 8.5px !important;
+  border-radius: 99px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chant-feed-list {
+  max-height: 130px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 7px;
+}
+.chant-feed-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border);
+  font-size: 9px;
+}
+
+.clutch-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  background: rgba(226, 190, 103, 0.14);
+  border: 1px solid rgba(226, 190, 103, 0.42);
+  color: var(--gold);
+}
+.clutch-badge-pill.tier-elite {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: var(--emerald);
+}
+
+.nrr-result-card {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(226, 190, 103, 0.12), rgba(10, 13, 24, 0.90));
+  border: 1px solid var(--border-hi);
+}
+body.theme-pearl .nrr-result-card {
+  background: rgba(241, 245, 252, 0.96);
+}
+.share-social-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.btn-whatsapp {
+  background: linear-gradient(135deg, #22c55e, #15803d) !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+.btn-telegram {
+  background: linear-gradient(135deg, #38bdf8, #0284c7) !important;
+  color: #ffffff !important;
+  border: none !important;
+}

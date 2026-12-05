@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20.0">
+<link rel="stylesheet" href="style.css?v=21.0">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -97,7 +97,7 @@
   <div class="glass hero holo-card hero-compact-card specular-tilt-card flagship-masthead">
     <div class="hero-top-row">
       <div style="min-width:0">
-        <span class="sync-pill flagship-status-pill"><span class="live-dot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
+        <span class="sync-pill flagship-status-pill" style="cursor:pointer" onclick="flushOfflineSyncQueue(true)" title="Tap to sync offline queue"><span class="live-dot" id="storageSyncDot"></span> <span id="storageSyncLabel">CLOUD READY</span></span>
         <h1 class="hero-brand-title hero-brand-inline">CRIC <span class="hero-brand-accent">CLASH</span></h1>
       </div>
       <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
@@ -278,10 +278,10 @@
       </div>
     </div>
 
-    <!-- Series Format & Gully / Street Cricket Rules Toggles -->
+    <!-- Context-Aware Series Format & Gully / Street Cricket Rules -->
     <div class="gully-rules-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-        <span class="flagship-eyebrow" style="margin:0">SERIES &amp; GULLY RULES</span>
+        <span class="flagship-eyebrow" style="margin:0">GULLY RULES &amp; SERIES</span>
         <select id="setupSeriesFormat" style="width:auto;padding:4px 8px;font-size:9px;margin:0;border-color:var(--border-hi)">
           <option value="1" selected>Single Match</option>
           <option value="3">Best of 3 Series</option>
@@ -292,7 +292,7 @@
         <label class="gully-rule-chip"><input type="checkbox" id="ruleWideRun" checked onchange="saveGullyRulesFromUI()"><span>Wide +1 Run</span></label>
         <label class="gully-rule-chip"><input type="checkbox" id="ruleNbRun" checked onchange="saveGullyRulesFromUI()"><span>No-Ball +1 Run</span></label>
         <label class="gully-rule-chip"><input type="checkbox" id="ruleFreeHit" checked onchange="saveGullyRulesFromUI()"><span>Free Hit on NB</span></label>
-        <label class="gully-rule-chip"><input type="checkbox" id="ruleLastMan" onchange="saveGullyRulesFromUI()"><span>Last-Man Standing</span></label>
+        <label class="gully-rule-chip"><input type="checkbox" id="ruleReballExtras" checked onchange="saveGullyRulesFromUI()"><span>Re-ball Extras</span></label>
       </div>
       <label class="gully-flip-row" id="seriesFlipRowWrap" style="display:none">
         <input type="checkbox" id="ruleSeriesFlipSides" checked>
@@ -422,6 +422,12 @@
         <div id="hostPollBarB" style="width:50%;background:var(--cyan);transition:width 0.35s ease"></div>
       </div>
     </div>
+
+    <!-- Live Chase Equation & Required Boundary Calculator -->
+    <div id="liveChaseEquationBox" class="chase-eq-strip" style="display:none"></div>
+
+    <!-- Host Live Spectator Chant Ticker -->
+    <div id="hostLiveChantTicker" class="host-chant-ticker" style="display:none"></div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:8px;color:#bbb;font-weight:800">
       <span id="extrasCounterBadge" style="color:var(--cyan)">EXTRAS: 0 (WD:0 | NB:0)</span>
@@ -584,7 +590,7 @@
       </div>
       <div style="background:var(--pill-bg);padding:8px;border-radius:10px;border:1px solid var(--border)">
         <label style="font-size:8px;font-weight:900;color:var(--muted)">FORMAT</label>
-        <select id="leagueType" style="padding:7px 6px;font-size:10px;margin-top:3px"><option value="round" selected>League + Final</option><option value="ipl_playoffs">IPL Playoffs (Q1/ELIM)</option><option value="knockout">Knockout</option></select>
+        <select id="leagueType" style="padding:7px 6px;font-size:10px;margin-top:3px"><option value="round" selected>League + Final</option><option value="ipl_playoffs">IPL Playoffs (Q1/ELIM)</option><option value="multi_group">Group A &amp; B (6-12)</option><option value="knockout">Knockout</option></select>
       </div>
     </div>
 
@@ -762,7 +768,7 @@
     <div class="settings-item"><div><div style="font-weight:800;font-size:12px">💾 Auto-Save & Cloud Sync</div><div style="font-size:9px;color:var(--muted)">Instant zero-loss sync</div></div><div class="toggle on" id="autoSaveToggle" onclick="toggleSetting('autoSave')"></div></div>
     <div class="settings-item" style="cursor:pointer" onclick="openAboutApp()"><div><div style="font-weight:800;font-size:12px">ℹ️ All Features & About</div><div style="font-size:9px;color:var(--gold)">View complete feature list</div></div><div style="font-size:16px">→</div></div>
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v20.0</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v21.0</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -1199,6 +1205,16 @@
   </div>
 </div>
 
+<!-- Tournament NRR "What-If" Simulator Modal -->
+<div id="nrrSimulatorModal" class="modal" style="z-index:20500" onclick="closeNrrSimulatorModal()">
+  <div class="modal-content" style="padding:16px;padding-top:44px;max-width:410px" onclick="event.stopPropagation()">
+    <button class="close-x" onclick="closeNrrSimulatorModal()">✕</button>
+    <div class="flagship-eyebrow" style="text-align:center">QUALIFICATION CALCULATOR</div>
+    <h3 class="flagship-section-title" style="text-align:center;margin-bottom:10px">NRR "What-If" Simulator</h3>
+    <div id="nrrSimBody"></div>
+  </div>
+</div>
+
 <!-- Auto Super-Over Cinematic Tie-Breaker Overlay -->
 <div id="autoSuperOverOverlay" class="auto-so-overlay" style="display:none">
   <div class="auto-so-card">
@@ -1216,6 +1232,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=20.0"></script>
+<script src="script.js?v=21.0"></script>
 </body>
 </html>
