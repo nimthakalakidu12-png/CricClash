@@ -3896,41 +3896,111 @@ body.theme-pearl .season-hof-card {
 }
 
 /* ==========================================================================
-   V23 HAWK-EYE AI CAMERA LBW & BOWLING SPEED RADAR ENGINE
+   V25 HAWK-EYE AI DRS STUDIO — FLAGSHIP TV BROADCAST UI
    ========================================================================== */
 .drs-fullscreen-modal {
-  padding: 8px !important;
+  padding: 6px !important;
   align-items: flex-start !important;
   overflow-y: auto !important;
 }
-.drs-modal-shell {
-  width: min(96vw, 480px) !important;
-  max-width: 480px !important;
+.drs-studio-shell {
+  width: min(97vw, 490px) !important;
+  max-width: 490px !important;
   padding: 12px !important;
-  border: 1.5px solid var(--border-hi) !important;
-  background: linear-gradient(165deg, rgba(11, 14, 24, 0.98), rgba(5, 6, 11, 0.99)) !important;
-  margin: 4px auto 24px !important;
+  border-radius: 24px !important;
+  border: 1.5px solid rgba(226, 190, 103, 0.36) !important;
+  background: radial-gradient(circle at top right, rgba(226, 190, 103, 0.09), transparent 48%),
+              linear-gradient(170deg, rgba(11, 14, 24, 0.98), rgba(4, 6, 11, 0.99)) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88) !important;
+  margin: 4px auto 26px !important;
 }
-.drs-top-bar {
+.drs-studio-hdr {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
 }
+.drs-live-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f43f5e;
+  box-shadow: 0 0 10px #f43f5e;
+  flex-shrink: 0;
+}
+.drs-quota-pill {
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.40);
+  color: var(--cyan);
+}
 .drs-mini-btn {
   padding: 5px 8px !important;
   font-size: 8px !important;
   border-radius: 9px !important;
 }
+
+/* 4-Step Studio Segmented Tab Bar */
+.drs-studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  margin-bottom: 9px;
+}
+.drs-step-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.drs-step-tab span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.drs-step-tab.active {
+  background: linear-gradient(135deg, rgba(226, 190, 103, 0.22), rgba(226, 190, 103, 0.09));
+  border-color: rgba(226, 190, 103, 0.55);
+  color: #ffffff;
+}
+.drs-step-tab.active span {
+  background: var(--gold);
+  color: #0b0d14;
+}
+
+/* Viewport & Floating Broadcast HUD */
 .drs-viewport-wrap {
   position: relative;
   width: 100%;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
-  background: #030408;
-  border: 1.5px solid rgba(226, 190, 103, 0.35);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  background: #03050a;
+  border: 1.5px solid rgba(226, 190, 103, 0.38);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
   touch-action: none;
 }
 .drs-live-canvas {
@@ -3940,22 +4010,46 @@ body.theme-pearl .season-hof-card {
   touch-action: none;
   cursor: crosshair;
 }
+.drs-track-badge {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(5, 8, 16, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+.drs-track-badge.armed {
+  border-color: #f43f5e;
+  color: #fda4af;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+}
+.drs-track-badge.review {
+  border-color: var(--gold);
+  color: var(--gold);
+}
 .drs-speed-hud {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 6px 10px;
+  top: 9px;
+  right: 9px;
+  padding: 5px 9px;
   border-radius: 12px;
   background: rgba(5, 8, 16, 0.84);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 190, 103, 0.55);
+  border: 1px solid rgba(226, 190, 103, 0.52);
   text-align: right;
   pointer-events: none;
   display: flex;
   flex-direction: column;
 }
 .drs-speed-label {
-  font-size: 6.5px;
+  font-size: 6px;
   font-weight: 900;
   letter-spacing: 1px;
   color: var(--gold);
@@ -3969,32 +4063,47 @@ body.theme-pearl .season-hof-card {
   font-variant-numeric: tabular-nums;
 }
 .drs-speed-sub {
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 800;
   color: var(--cyan);
 }
-.drs-track-badge {
+.drs-view-toggle-wrap {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  bottom: 9px;
+  right: 9px;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 99px;
+  background: rgba(5, 8, 16, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.drs-vtoggle-btn {
   padding: 4px 9px;
   border-radius: 99px;
-  background: rgba(5, 8, 16, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  font-size: 8px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 7.5px;
   font-weight: 900;
-  letter-spacing: 0.8px;
-  color: #e2e8f0;
+  cursor: pointer;
+}
+.drs-vtoggle-btn.active {
+  background: linear-gradient(135deg, #ecd084, var(--gold));
+  color: #0b0d14;
+}
+.drs-mini-snicko {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  width: 132px;
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: rgba(5, 8, 16, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(226, 190, 103, 0.34);
   pointer-events: none;
-}
-.drs-track-badge.armed {
-  border-color: #f43f5e;
-  color: #fda4af;
-  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
-}
-.drs-track-badge.review {
-  border-color: var(--gold);
-  color: var(--gold);
 }
 .drs-cam-fallback {
   position: absolute;
@@ -4007,32 +4116,41 @@ body.theme-pearl .season-hof-card {
   padding: 16px;
   text-align: center;
 }
-.drs-actions-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 7px;
+
+/* Studio Panes & Cards */
+.drs-studio-pane {
   margin-top: 9px;
 }
-.drs-calib-panel {
-  margin-top: 9px;
-  padding: 10px;
+.drs-card-row {
+  padding: 9px 10px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--border);
-}
-.drs-pitch-row {
-  padding-bottom: 8px;
   margin-bottom: 8px;
-  border-bottom: 1px dashed var(--border);
+}
+.drs-tiny-btn {
+  padding: 3px 7px !important;
+  font-size: 7.5px !important;
+  border-radius: 8px !important;
+}
+.drs-seg-btn {
+  padding: 7px 6px !important;
+  font-size: 8.5px !important;
+  border-radius: 10px !important;
+}
+.drs-seg-btn.active {
+  border-color: var(--gold) !important;
+  background: rgba(226, 190, 103, 0.18) !important;
+  color: var(--gold) !important;
 }
 .drs-ft-chip {
-  padding: 4px 7px !important;
+  padding: 5px 7px !important;
   font-size: 8px !important;
   border-radius: 8px !important;
 }
-.drs-sliders-grid {
+.drs-sliders-grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 .drs-slider-lbl {
@@ -4043,23 +4161,57 @@ body.theme-pearl .season-hof-card {
   color: var(--muted);
 }
 .drs-slider-lbl b { color: var(--gold); }
-.drs-sliders-grid input[type="range"] {
+.drs-sliders-grid-3 input[type="range"] {
   width: 100%;
   accent-color: var(--gold);
   margin: 3px 0 0;
 }
-
-.drs-review-panel {
-  margin-top: 9px;
+.drs-bg-prog-track {
+  height: 5px;
+  width: 100%;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 7px;
 }
+.drs-bg-prog-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--gold), var(--emerald));
+  transition: width 0.12s linear;
+}
+.drs-color-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: inline-block;
+}
+.drs-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 7px;
+}
+.drs-live-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+
+/* Broadcast Review Panel */
 .drs-decision-banner {
   text-align: center;
   padding: 10px;
   border-radius: 14px;
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 900;
-  letter-spacing: 1.2px;
+  letter-spacing: 1px;
   color: #ffffff;
   background: linear-gradient(135deg, #059669, #047857);
   border: 1px solid rgba(255, 255, 255, 0.25);
@@ -4079,14 +4231,14 @@ body.theme-pearl .season-hof-card {
   margin-bottom: 8px;
 }
 .drs-verdict-cell {
-  padding: 7px 5px;
-  border-radius: 11px;
+  padding: 7px 4px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
   text-align: center;
 }
 .drs-vc-lbl {
-  font-size: 7px;
+  font-size: 6.5px;
   font-weight: 900;
   color: var(--muted);
   letter-spacing: 0.7px;
@@ -4094,11 +4246,24 @@ body.theme-pearl .season-hof-card {
 .drs-vc-val {
   font-size: 9.5px;
   font-weight: 900;
-  margin-top: 3px;
+  margin-top: 2px;
   color: #ffffff;
 }
+.drs-vc-sub {
+  font-size: 7px;
+  font-weight: 800;
+  color: var(--gold);
+  margin-top: 2px;
+}
+.drs-snicko-review-box {
+  padding: 8px 9px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
 .drs-scrubber-box {
-  padding: 9px;
+  padding: 8px 9px;
   border-radius: 13px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--border);
@@ -4111,7 +4276,7 @@ body.theme-pearl .season-hof-card {
 }
 .drs-pin-btn.active {
   border-color: var(--gold) !important;
-  background: rgba(226, 190, 103, 0.20) !important;
+  background: rgba(226, 190, 103, 0.22) !important;
   color: var(--gold) !important;
 }
 .drs-apply-grid {

@@ -2748,7 +2748,7 @@ function endCurrentInnings() {
         var inn1History = overByOver.slice(); if (currOver.length > 0) inn1History.push(overRuns);
         var inn1WktHist = overWickets.slice(); if (currOver.length > 0) inn1WktHist.push(overWktsCount);
         innings1 = { teamName: teamAName, runs: getTotalRuns(), wickets: wicketsDown, overs: formatOvers(getLegalBallsCount()), balls: getLegalBallsCount(), extras: (widesCount + noBallsCount), fow: fowList.slice(), allBalls: allBalls.slice(), batting: JSON.parse(JSON.stringify(battingTeam)), bowling: JSON.parse(JSON.stringify(bowlingTeam)), overByOver: inn1History, overWickets: inn1WktHist };
-        targetToWin = innings1.runs + 1; isSecondInnings = true; wicketsDown = 0; currOver = []; allBalls = []; overByOver = []; overWickets = []; fowList = []; partnershipRuns = 0; partnershipBalls = 0; overRuns = 0; overWktsCount = 0; widesCount = 0; noBallsCount = 0; isFreeHit = false; undoStack = []; lastPartnershipAlerted = 0; lastCrunchBallsAlerted = -1;
+        targetToWin = innings1.runs + 1; isSecondInnings = true; wicketsDown = 0; currOver = []; allBalls = []; overByOver = []; overWickets = []; fowList = []; partnershipRuns = 0; partnershipBalls = 0; overRuns = 0; overWktsCount = 0; widesCount = 0; noBallsCount = 0; isFreeHit = false; undoStack = []; lastPartnershipAlerted = 0; lastCrunchBallsAlerted = -1; if (typeof resetMatchDrsStats === 'function') resetMatchDrsStats();
         showToast('🏏 Target: ' + targetToWin);
         if (matchMode === '1v1') {
             battingTeam = teamB; bowlingTeam = teamA; cur = 0; nonStriker = -1; curBowler = 0;
@@ -2873,6 +2873,7 @@ function finishFullMatch() {
     var record = {
         id: recId, matchId: recId, ownerUid: ownerUid, date: new Date().toLocaleDateString(), finishedAt: Date.now(), mode: matchMode, privacy: liveBroadcastPrivacy,
         teamA: teamAName, teamB: teamBName, maxOvers: maxOvers,
+        fastestBall: (matchFastestBall && matchFastestBall.kmh > 0) ? Object.assign({}, matchFastestBall) : null,
         inn1Score: innings1.runs + '/' + innings1.wickets + ' (' + innings1.overs + ')',
         inn2Score: inn2Runs + '/' + wicketsDown + ' (' + inn2OversStr + ')',
         winner: winner, margin: marginText, inn1Data: innings1,
@@ -2979,6 +2980,7 @@ function openPostMatchSummaryModal(idx) {
         '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">🎯 TOP BOWL</div><div style="font-size:10px;font-weight:900;color:var(--cyan);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + topBowler + '</div></div>' +
         '<div class="stat-pill"><div style="font-size:7px;color:var(--muted);font-weight:900">💥 BOUNDARIES</div><div style="font-size:10px;font-weight:900;color:#00e676;margin-top:2px">' + totalFours + '×4s • ' + totalSixes + '×6s</div></div>' +
         '</div>' +
+        (m.fastestBall ? ('<div class="stat-pill" style="margin-bottom:10px;border-color:rgba(226,190,103,0.45);background:rgba(226,190,103,0.10)"><div style="font-size:7px;color:var(--gold);font-weight:900;letter-spacing:0.8px">⚡ FASTEST BALL (HAWK-EYE RADAR)</div><div style="font-size:12px;font-weight:900;color:#fff;margin-top:2px">' + Number(m.fastestBall.kmh).toFixed(1) + ' km/h <span style="color:var(--cyan);font-size:9.5px">(' + (m.fastestBall.bowler || 'Bowler') + ')</span></div></div>') : '') +
 
         '<div class="summary-stagger-5">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
@@ -3271,11 +3273,6 @@ function updateMatchUI() {
         infoBox.style.display = 'none';
         var eqBox = document.getElementById('liveChaseEquationBox');
         if (eqBox) eqBox.style.display = 'none';
-        renderProjectedScoreBands(totalRuns, legalBalls);
-    }
-    if (isSecondInnings) {
-        var pbBox = document.getElementById('projectedBandsBox');
-        if (pbBox) pbBox.style.display = 'none';
     }
     renderLiveMilestoneCountdown();
     renderDesktopLiveMiniScorecard();
@@ -6325,7 +6322,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v24.0';
+var APP_BUILD_VERSION = 'v25.0';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -8730,62 +8727,143 @@ function renderDesktopLiveMiniScorecard() {
 
 
 /* ==========================================================================
-   V23 HAWK-EYE AI CAMERA LBW & BOWLING SPEED RADAR ENGINE
-   - Interactive Draggable & Resizable Chair / Stump Target Box + Tilt
-   - Pitch Length in Feet (Batting Crease -> Bowling Crease) -> Speed (km/h & mph)
-   - Real-Time Low-Quality / Low-Light Camera Enhancer (Contrast + Luma + Unsharp)
-   - Frame-Diff + Color-Weighted Auto Ball Tracker + 60-Frame Ring Buffer
-   - 3D Parabolic Trajectory Extrapolation + 3-Panel Broadcast Verdict
-   - Slow-Motion Frame Scrubber + Hybrid Manual Pin Fine-Tune + 1-Tap Match Apply
+   V25 HAWK-EYE AI DRS STUDIO — BOWLER'S END TV VIEW PRO
+   - Guided 4-Step Studio UI (Setup / AI & Mic / Live Radar / 3D Review)
+   - Bowler's End Perspective (Default: Wide near bowler, Narrow far Chair/Stumps)
+   - Auto Static Background Subtraction Trainer (22-frame learn)
+   - Tap-to-Lock Ball Color Eyedropper (RGB/HSV Signature Lock)
+   - Multi-Point Kalman + Quadratic Curve Fit + Deviation Angle (°) + Length
+   - UltraEdge / Snicko Mic Spike Detector (Web Audio 1.5–5kHz Waveform)
+   - 3D Virtual Hawk-Eye Stadium Replay Toggle (Camera vs 3D Pitch Mat)
+   - DRS Review Quota (2 per Team) + Fastest Ball of the Match Tracker
    ========================================================================== */
 var drsStream = null;
 var drsFacingMode = 'environment';
 var drsAnimId = null;
-var drsMode = 'calibrate'; // 'calibrate' | 'armed' | 'review'
-var drsEnhanceLevel = 1;   // 0=OFF, 1=STD, 2=TURBO LOW-LIGHT
+var drsStudioTab = 'setup';   // 'setup' | 'ai' | 'live' | 'review'
+var drsMode = 'calibrate';    // 'calibrate' | 'armed' | 'review'
+var drsRenderView = 'camera'; // 'camera' | '3d'
+var drsEnhanceLevel = 1;      // 0=OFF, 1=STD, 2=TURBO
+
 var drsCalib = {
+    perspective: 'bowler',    // 'bowler' (TV view from bowler's end) | 'batter'
     xPct: 0.50,
-    yPct: 0.68,
-    wPct: 0.22,
-    hPct: 0.32,
+    yPct: 0.34,               // Far Chair/Stump box sits in upper-middle from Bowler's End!
+    wPct: 0.16,
+    hPct: 0.22,
     tiltDeg: 0,
     pitchFeet: 30,
-    ballColor: 'auto'
+    ballColor: 'auto',
+    customRGB: null
 };
+
+var drsReviewsRemaining = { A: 2, B: 2 };
+var matchFastestBall = { kmh: 0, mph: 0, bowler: '' };
 
 var drsOffscreenCanvas = null;
 var drsOffscreenCtx = null;
 var drsPrevFrameLuma = null;
+var drsStaticBgLuma = null;
+var drsBgLearnFrames = 0;
+var drsBgLearnAccum = null;
+var drsEyedropperActive = false;
+
 var drsRingBuffer = [];
 var drsTrackedPoints = [];
 var drsReviewFrames = [];
 var drsReviewIdx = 0;
 var drsSloMoTimer = null;
 var drsAnalysisResult = null;
-var drsManualPinMode = ''; // '' | 'release' | 'bounce' | 'impact'
+var drsLiveLastResult = null;
+var drsLiveResultUntil = 0;
+var drsManualPinMode = '';
 var drsDraggingStump = false;
 var drsDragOffsetX = 0;
 var drsDragOffsetY = 0;
 var drsPointerBound = false;
 var drsLastTrackMotionTs = 0;
 
+/* --- UltraEdge / Snicko Web Audio Mic Engine --- */
+var drsSnickoActive = false;
+var drsSnickoStream = null;
+var drsSnickoCtx = null;
+var drsSnickoAnalyser = null;
+var drsSnickoFreqBuf = null;
+var drsSnickoHistory = []; // Array of { energy, ts }
+
+function resetMatchDrsStats() {
+    drsReviewsRemaining = { A: 2, B: 2 };
+    matchFastestBall = { kmh: 0, mph: 0, bowler: '' };
+    updateDrsQuotaAndFastestUI();
+}
+
+function getActiveDrsReviewSide() {
+    return isSecondInnings ? 'B' : 'A';
+}
+
+function updateDrsQuotaAndFastestUI() {
+    var side = getActiveDrsReviewSide();
+    var rem = (drsReviewsRemaining && drsReviewsRemaining[side] !== undefined) ? drsReviewsRemaining[side] : 2;
+    var qEl = document.getElementById('drsReviewQuotaPill');
+    if (qEl) qEl.textContent = 'REVIEWS ' + rem + '/2';
+    var fEl = document.getElementById('drsFastestLivePill');
+    if (fEl) {
+        fEl.textContent = matchFastestBall.kmh > 0
+            ? ('⚡ FASTEST: ' + matchFastestBall.kmh.toFixed(1) + ' km/h')
+            : '⚡ FASTEST: -- km/h';
+    }
+}
+
+function recordFastestBallIfHigher(kmh, mph) {
+    if (!kmh || kmh <= 0) return;
+    var bwName = (matchActive && bowlingTeam && bowlingTeam[curBowler]) ? bowlingTeam[curBowler].name : 'Bowler';
+    if (kmh > (matchFastestBall.kmh || 0)) {
+        matchFastestBall = { kmh: +kmh.toFixed(1), mph: +(mph || kmh * 0.621371).toFixed(1), bowler: bwName };
+        updateDrsQuotaAndFastestUI();
+    }
+}
+
 function loadDrsCalibrationPreset() {
     try {
-        var raw = localStorage.getItem('cc_drs_calib_v23');
+        var raw = localStorage.getItem('cc_drs_calib_v25');
         if (raw) drsCalib = Object.assign(drsCalib, JSON.parse(raw) || {});
     } catch (e) {}
     syncDrsCalibControlsUI();
 }
 
 function saveDrsCalibrationPreset() {
-    safeLocalStorageSet('cc_drs_calib_v23', JSON.stringify(drsCalib));
-    showToast('💾 Chair/Stump Box & Pitch (' + drsCalib.pitchFeet + 'ft) Saved!');
+    safeLocalStorageSet('cc_drs_calib_v25', JSON.stringify(drsCalib));
+    showToast('💾 DRS Setup Saved (' + (drsCalib.perspective === 'bowler' ? "Bowler's End" : "Batter's End") + ' • ' + drsCalib.pitchFeet + 'ft)');
 }
 
 function resetDrsCalibrationPreset() {
-    drsCalib = { xPct: 0.50, yPct: 0.68, wPct: 0.22, hPct: 0.32, tiltDeg: 0, pitchFeet: 30, ballColor: 'auto' };
+    var isBwl = (drsCalib.perspective !== 'batter');
+    drsCalib = {
+        perspective: isBwl ? 'bowler' : 'batter',
+        xPct: 0.50,
+        yPct: isBwl ? 0.34 : 0.68,
+        wPct: isBwl ? 0.16 : 0.24,
+        hPct: isBwl ? 0.22 : 0.32,
+        tiltDeg: 0,
+        pitchFeet: 30,
+        ballColor: 'auto',
+        customRGB: null
+    };
+    drsStaticBgLuma = null;
     syncDrsCalibControlsUI();
-    showToast('↺ Stump Box Reset to Default');
+    showToast('↺ Chair/Stump Box Reset');
+}
+
+function setDrsCameraPerspective(persp) {
+    drsCalib.perspective = (persp === 'batter') ? 'batter' : 'bowler';
+    if (drsCalib.perspective === 'bowler') {
+        drsCalib.yPct = 0.34; drsCalib.wPct = 0.16; drsCalib.hPct = 0.22;
+    } else {
+        drsCalib.yPct = 0.68; drsCalib.wPct = 0.24; drsCalib.hPct = 0.32;
+    }
+    drsStaticBgLuma = null;
+    syncDrsCalibControlsUI();
+    showToast(drsCalib.perspective === 'bowler' ? "🎥 Bowler's End TV Perspective Active" : "🏏 Behind Batter Perspective Active");
 }
 
 function syncDrsCalibControlsUI() {
@@ -8802,11 +8880,26 @@ function syncDrsCalibControlsUI() {
     if (document.getElementById('drsValW')) document.getElementById('drsValW').textContent = Math.round(drsCalib.wPct * 100) + '%';
     if (document.getElementById('drsValH')) document.getElementById('drsValH').textContent = Math.round(drsCalib.hPct * 100) + '%';
     if (document.getElementById('drsValTilt')) document.getElementById('drsValTilt').textContent = drsCalib.tiltDeg + '°';
+    if (document.getElementById('drsPitchMetersLbl')) document.getElementById('drsPitchMetersLbl').textContent = ((drsCalib.pitchFeet || 30) * 0.3048).toFixed(1) + ' m';
+    var bwlBtn = document.getElementById('drsPosBtn_bowler'), batBtn = document.getElementById('drsPosBtn_batter');
+    if (bwlBtn) bwlBtn.classList.toggle('active', drsCalib.perspective !== 'batter');
+    if (batBtn) batBtn.classList.toggle('active', drsCalib.perspective === 'batter');
+    var sw = document.getElementById('drsLockedSwatch');
+    if (sw) {
+        if (drsCalib.customRGB) {
+            sw.style.display = 'inline-block';
+            sw.style.background = 'rgb(' + drsCalib.customRGB.r + ',' + drsCalib.customRGB.g + ',' + drsCalib.customRGB.b + ')';
+        } else {
+            sw.style.display = 'none';
+        }
+    }
+    updateDrsQuotaAndFastestUI();
 }
 
 function updateDrsPitchFeet(val) {
     var ft = Math.max(8, Math.min(80, parseFloat(val) || 30));
     drsCalib.pitchFeet = ft;
+    if (document.getElementById('drsPitchMetersLbl')) document.getElementById('drsPitchMetersLbl').textContent = (ft * 0.3048).toFixed(1) + ' m';
     if (drsMode === 'review' && drsAnalysisResult) recomputeDrsPhysicsFromPins();
 }
 
@@ -8814,13 +8907,13 @@ function setDrsPitchFeetQuick(ft) {
     drsCalib.pitchFeet = ft;
     var el = document.getElementById('drsPitchFeetInput');
     if (el) el.value = ft;
-    if (drsMode === 'review' && drsAnalysisResult) recomputeDrsPhysicsFromPins();
-    showToast('📏 Pitch Length set to ' + ft + ' feet');
+    updateDrsPitchFeet(ft);
+    showToast('📏 Pitch Length: ' + ft + ' ft (' + (ft * 0.3048).toFixed(1) + 'm)');
 }
 
 function updateDrsStumpSliders() {
-    var w = parseInt((document.getElementById('drsStumpW') || {}).value, 10) || 22;
-    var h = parseInt((document.getElementById('drsStumpH') || {}).value, 10) || 32;
+    var w = parseInt((document.getElementById('drsStumpW') || {}).value, 10) || 16;
+    var h = parseInt((document.getElementById('drsStumpH') || {}).value, 10) || 22;
     var t = parseInt((document.getElementById('drsStumpTilt') || {}).value, 10) || 0;
     drsCalib.wPct = w / 100;
     drsCalib.hPct = h / 100;
@@ -8837,13 +8930,64 @@ function updateDrsBallColorProfile(val) {
 function cycleDrsCameraEnhance() {
     drsEnhanceLevel = (drsEnhanceLevel + 1) % 3;
     var btn = document.getElementById('drsEnhanceBtn');
-    var labels = ['✨ ENH: OFF', '✨ ENH: STD', '✨ ENH: TURBO'];
+    var labels = ['✨ OFF', '✨ STD', '✨ TURBO'];
     if (btn) {
         btn.textContent = labels[drsEnhanceLevel];
         btn.classList.toggle('active', drsEnhanceLevel > 0);
     }
     if (drsMode === 'review') renderDrsReviewFrame();
-    showToast(drsEnhanceLevel === 2 ? '✨ Turbo Low-Light + Sharpening ON' : (drsEnhanceLevel === 1 ? '✨ Standard Camera Clarity Boost ON' : 'Camera Enhancer OFF'));
+}
+
+function setDrsRenderView(viewMode) {
+    drsRenderView = (viewMode === '3d') ? '3d' : 'camera';
+    var bCam = document.getElementById('drsViewBtn_cam');
+    var b3d = document.getElementById('drsViewBtn_3d');
+    if (bCam) bCam.classList.toggle('active', drsRenderView === 'camera');
+    if (b3d) b3d.classList.toggle('active', drsRenderView === '3d');
+    if (drsMode === 'review') renderDrsReviewFrame();
+}
+
+function setDrsStudioTab(tabName) {
+    drsStudioTab = tabName || 'setup';
+    ['setup', 'ai', 'live', 'review'].forEach(function(k) {
+        var btn = document.getElementById('drsTabBtn_' + k);
+        var pane = document.getElementById('drsPane_' + k);
+        if (btn) btn.classList.toggle('active', k === drsStudioTab);
+        if (pane) pane.style.display = (k === drsStudioTab) ? 'block' : 'none';
+    });
+
+    var vToggle = document.getElementById('drsViewToggleWrap');
+    var badge = document.getElementById('drsTrackBadge');
+    var sub = document.getElementById('drsStatusSub');
+    drsEyedropperActive = false;
+    var eyeBtn = document.getElementById('drsEyedropperBtn');
+    if (eyeBtn) eyeBtn.classList.remove('active');
+
+    if (drsStudioTab === 'review') {
+        if (vToggle) vToggle.style.display = 'flex';
+        if (drsMode !== 'review') captureAndAnalyzeDrsBall();
+        return;
+    }
+
+    stopDrsSloMoPlayback();
+    drsManualPinMode = '';
+    updateDrsPinButtonsUI();
+    if (drsStudioTab === 'live') {
+        drsMode = 'armed';
+        drsRenderView = 'camera';
+        if (vToggle) vToggle.style.display = 'none';
+        if (badge) { badge.textContent = '● LIVE AI RADAR'; badge.className = 'drs-track-badge armed'; }
+        if (sub) sub.textContent = (drsCalib.perspective === 'bowler' ? "Bowler's End" : "Batter's End") + ' • ' + drsCalib.pitchFeet + 'ft • Bowl now!';
+        var armBtn = document.getElementById('drsArmBtn');
+        if (armBtn) armBtn.textContent = '● LIVE TRACK: ON';
+    } else {
+        drsMode = 'calibrate';
+        drsRenderView = 'camera';
+        if (vToggle) vToggle.style.display = 'none';
+        if (badge) { badge.textContent = drsStudioTab === 'ai' ? '● AI TUNING' : "● BOWLER'S END SETUP"; badge.className = 'drs-track-badge'; }
+        if (sub) sub.textContent = drsStudioTab === 'ai' ? 'Learn background & lock ball color for maximum precision' : 'Drag Chair/Stump box onto far target & set Pitch Feet';
+    }
+    if (drsStream && !drsAnimId) drsLoopTick();
 }
 
 function openHawkEyeDrsModal() {
@@ -8852,12 +8996,13 @@ function openHawkEyeDrsModal() {
     if (!modal) return;
     modal.classList.add('open');
     bindDrsCanvasPointers();
-    resetDrsToLiveCamera();
+    setDrsStudioTab('setup');
     startDrsCameraStream();
 }
 
 function closeHawkEyeDrsModal() {
     stopDrsSloMoPlayback();
+    stopDrsSnickoMic();
     stopDrsCameraStream();
     var modal = document.getElementById('hawkEyeDrsModal');
     if (modal) modal.classList.remove('open');
@@ -8873,6 +9018,7 @@ function stopDrsCameraStream() {
 
 function switchDrsCameraFacing() {
     drsFacingMode = (drsFacingMode === 'environment') ? 'user' : 'environment';
+    drsStaticBgLuma = null;
     startDrsCameraStream();
 }
 
@@ -8885,23 +9031,14 @@ function startDrsCameraStream() {
         if (fbMsg) fbMsg.textContent = 'Camera API requires HTTPS (open via GitHub Pages / Chrome)';
         return;
     }
-    var constraints = {
+    navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: {
-            facingMode: { ideal: drsFacingMode },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            frameRate: { ideal: 60, min: 24 }
-        }
-    };
-    navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+        video: { facingMode: { ideal: drsFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 24 } }
+    }).then(function(stream) {
         drsStream = stream;
         if (fb) fb.style.display = 'none';
         var video = document.getElementById('drsVideoEl');
-        if (video) {
-            video.srcObject = stream;
-            video.play().catch(function() {});
-        }
+        if (video) { video.srcObject = stream; video.play().catch(function() {}); }
         if (!drsOffscreenCanvas) {
             drsOffscreenCanvas = document.createElement('canvas');
             drsOffscreenCanvas.width = 240;
@@ -8914,6 +9051,121 @@ function startDrsCameraStream() {
         if (fb) fb.style.display = 'flex';
         if (fbMsg) fbMsg.textContent = 'Allow Camera permission to use Hawk-Eye DRS (' + (err && err.name ? err.name : 'Blocked') + ')';
     });
+}
+
+/* --- Auto Static Background Calibration (22 Frames) --- */
+function startDrsBackgroundCalibration() {
+    if (!drsStream) return showToast('⚠️ Enable camera first!');
+    drsBgLearnFrames = 22;
+    drsBgLearnAccum = new Float32Array(240 * 158);
+    drsStaticBgLuma = null;
+    var wrap = document.getElementById('drsBgProgWrap');
+    var fill = document.getElementById('drsBgProgFill');
+    var txt = document.getElementById('drsBgStatusTxt');
+    if (wrap) wrap.style.display = 'block';
+    if (fill) fill.style.width = '5%';
+    if (txt) txt.textContent = 'Hold steady for 1 second — learning yard & chair...';
+    if (!drsAnimId) drsLoopTick();
+}
+
+function toggleDrsBallEyedropper() {
+    drsEyedropperActive = !drsEyedropperActive;
+    var btn = document.getElementById('drsEyedropperBtn');
+    if (btn) btn.classList.toggle('active', drsEyedropperActive);
+    if (drsEyedropperActive) {
+        showToast('🎯 Hold the ball in view & TAP directly on the ball!');
+    }
+}
+
+/* --- UltraEdge / Snicko Mic Spike Engine --- */
+function toggleDrsSnickoMic() {
+    if (drsSnickoActive) {
+        stopDrsSnickoMic();
+        showToast('🎙️ UltraEdge Snicko Mic OFF');
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showToast('⚠️ Microphone not supported');
+    }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function(aStream) {
+        drsSnickoStream = aStream;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        drsSnickoCtx = new AC();
+        var src = drsSnickoCtx.createMediaStreamSource(aStream);
+        drsSnickoAnalyser = drsSnickoCtx.createAnalyser();
+        drsSnickoAnalyser.fftSize = 256;
+        src.connect(drsSnickoAnalyser);
+        drsSnickoFreqBuf = new Uint8Array(drsSnickoAnalyser.frequencyBinCount);
+        drsSnickoActive = true;
+        drsSnickoHistory = [];
+        var btn = document.getElementById('drsSnickoToggleBtn');
+        if (btn) { btn.textContent = '● MIC LIVE'; btn.classList.add('active'); }
+        var hud = document.getElementById('drsMiniSnickoHud');
+        if (hud) hud.style.display = 'block';
+        showToast('🎙️ UltraEdge Snicko Active (1.5–5kHz Edge Detection)');
+    }).catch(function() {
+        showToast('⚠️ Allow Microphone permission for UltraEdge');
+    });
+}
+
+function stopDrsSnickoMic() {
+    drsSnickoActive = false;
+    if (drsSnickoStream) {
+        try { drsSnickoStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+        drsSnickoStream = null;
+    }
+    if (drsSnickoCtx) {
+        try { drsSnickoCtx.close(); } catch (e) {}
+        drsSnickoCtx = null;
+    }
+    drsSnickoAnalyser = null;
+    var btn = document.getElementById('drsSnickoToggleBtn');
+    if (btn) { btn.textContent = '🎙️ MIC OFF'; btn.classList.remove('active'); }
+    var hud = document.getElementById('drsMiniSnickoHud');
+    if (hud) hud.style.display = 'none';
+}
+
+function sampleUltraEdgeAudio(nowTs) {
+    if (!drsSnickoActive || !drsSnickoAnalyser || !drsSnickoFreqBuf) return 0;
+    drsSnickoAnalyser.getByteFrequencyData(drsSnickoFreqBuf);
+    // High-frequency bat-edge band (~1.5kHz - 5kHz -> bins 9..34 at 44.1kHz/256)
+    var sum = 0, cnt = 0;
+    for (var i = 9; i <= 34 && i < drsSnickoFreqBuf.length; i++) {
+        sum += drsSnickoFreqBuf[i];
+        cnt++;
+    }
+    var energy = cnt ? (sum / cnt) / 255 : 0;
+    drsSnickoHistory.push({ energy: energy, ts: nowTs });
+    if (drsSnickoHistory.length > 60) drsSnickoHistory.shift();
+
+    // Draw mini live waveform HUD
+    var mc = document.getElementById('drsMiniSnickoCanvas');
+    if (mc) {
+        var mctx = mc.getContext('2d');
+        var mW = mc.width, mH = mc.height;
+        mctx.clearRect(0, 0, mW, mH);
+        mctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        mctx.beginPath(); mctx.moveTo(0, mH / 2); mctx.lineTo(mW, mH / 2); mctx.stroke();
+
+        var peak = 0;
+        mctx.beginPath();
+        drsSnickoHistory.forEach(function(pt, idx) {
+            if (pt.energy > peak) peak = pt.energy;
+            var x = (idx / Math.max(1, drsSnickoHistory.length - 1)) * mW;
+            var amp = pt.energy * (mH * 0.46) * (idx % 2 === 0 ? 1 : -1);
+            if (idx === 0) mctx.moveTo(x, mH / 2 + amp); else mctx.lineTo(x, mH / 2 + amp);
+        });
+        mctx.strokeStyle = peak > 0.42 ? '#f43f5e' : '#34d399';
+        mctx.lineWidth = 1.6;
+        mctx.stroke();
+
+        var tag = document.getElementById('drsMiniSnickoTag');
+        if (tag) {
+            tag.textContent = peak > 0.42 ? 'SPIKE!' : 'FLAT';
+            tag.style.color = peak > 0.42 ? '#fb7185' : '#34d399';
+        }
+    }
+    return energy;
 }
 
 function getDrsCanvasCoords(ev) {
@@ -8935,13 +9187,26 @@ function bindDrsCanvasPointers() {
 
     canvas.addEventListener('pointerdown', function(ev) {
         var pt = getDrsCanvasCoords(ev);
+        if (drsEyedropperActive && drsOffscreenCtx) {
+            var px = Math.min(drsOffscreenCanvas.width - 1, Math.max(0, Math.round(pt.nx * drsOffscreenCanvas.width)));
+            var py = Math.min(drsOffscreenCanvas.height - 1, Math.max(0, Math.round(pt.ny * drsOffscreenCanvas.height)));
+            var pix = drsOffscreenCtx.getImageData(px, py, 1, 1).data;
+            drsCalib.customRGB = { r: pix[0], g: pix[1], b: pix[2] };
+            drsCalib.ballColor = 'custom';
+            drsEyedropperActive = false;
+            var eyeBtn = document.getElementById('drsEyedropperBtn');
+            if (eyeBtn) eyeBtn.classList.remove('active');
+            syncDrsCalibControlsUI();
+            showToast('🎯 Ball Color Locked! RGB(' + pix[0] + ',' + pix[1] + ',' + pix[2] + ')');
+            return;
+        }
         if (drsMode === 'review' && drsManualPinMode) {
             applyManualDrsPin(drsManualPinMode, pt.nx, pt.ny);
             return;
         }
         if (drsMode === 'calibrate' || drsMode === 'armed') {
             var halfW = drsCalib.wPct / 2, halfH = drsCalib.hPct / 2;
-            if (Math.abs(pt.nx - drsCalib.xPct) <= halfW + 0.08 && Math.abs(pt.ny - drsCalib.yPct) <= halfH + 0.08) {
+            if (Math.abs(pt.nx - drsCalib.xPct) <= halfW + 0.09 && Math.abs(pt.ny - drsCalib.yPct) <= halfH + 0.09) {
                 drsDraggingStump = true;
                 drsDragOffsetX = pt.nx - drsCalib.xPct;
                 drsDragOffsetY = pt.ny - drsCalib.yPct;
@@ -8953,8 +9218,8 @@ function bindDrsCanvasPointers() {
     canvas.addEventListener('pointermove', function(ev) {
         if (!drsDraggingStump) return;
         var pt = getDrsCanvasCoords(ev);
-        drsCalib.xPct = Math.max(0.12, Math.min(0.88, pt.nx - drsDragOffsetX));
-        drsCalib.yPct = Math.max(0.22, Math.min(0.88, pt.ny - drsDragOffsetY));
+        drsCalib.xPct = Math.max(0.10, Math.min(0.90, pt.nx - drsDragOffsetX));
+        drsCalib.yPct = Math.max(0.14, Math.min(0.86, pt.ny - drsDragOffsetY));
     });
 
     canvas.addEventListener('pointerup', function() { drsDraggingStump = false; });
@@ -8963,18 +9228,17 @@ function bindDrsCanvasPointers() {
 
 function getDrsCanvasFilterStr() {
     if (drsEnhanceLevel === 2) return 'contrast(1.42) brightness(1.24) saturate(1.45)';
-    if (drsEnhanceLevel === 1) return 'contrast(1.22) brightness(1.10) saturate(1.22)';
+    if (drsEnhanceLevel === 1) return 'contrast(1.20) brightness(1.08) saturate(1.18)';
     return 'none';
 }
 
-/* Lightweight 3x3 Clarity Sharpen Pass for Low-Quality Camera Replay Frames */
 function applyUnsharpClarityPass(ctx, W, H) {
     if (drsEnhanceLevel === 0) return;
     try {
         var img = ctx.getImageData(0, 0, W, H);
         var d = img.data;
-        var gain = drsEnhanceLevel === 2 ? 1.24 : 1.12;
-        var bias = drsEnhanceLevel === 2 ? 10 : 4;
+        var gain = drsEnhanceLevel === 2 ? 1.24 : 1.11;
+        var bias = drsEnhanceLevel === 2 ? 9 : 4;
         for (var i = 0; i < d.length; i += 4) {
             d[i]     = Math.min(255, Math.max(0, (d[i] - 128) * gain + 128 + bias));
             d[i + 1] = Math.min(255, Math.max(0, (d[i + 1] - 128) * gain + 128 + bias));
@@ -8984,40 +9248,75 @@ function applyUnsharpClarityPass(ctx, W, H) {
     } catch (e) {}
 }
 
+/* --- Perspective Pitch Corridor + Draggable Chair/Stump Overlay (Bowler's End TV Default!) --- */
 function drawCustomStumpAndPitchOverlay(ctx, W, H) {
     var cx = drsCalib.xPct * W;
     var cy = drsCalib.yPct * H;
     var bw = drsCalib.wPct * W;
     var bh = drsCalib.hPct * H;
     var tiltRad = (drsCalib.tiltDeg || 0) * Math.PI / 180;
+    var isBowlerEnd = (drsCalib.perspective !== 'batter');
 
     ctx.save();
-    // 1. Perspective Pitch Corridor extending forward from Custom Chair/Stump Box
-    var topY = Math.max(12, cy - bh * 1.45);
-    var farHalfW = bw * 0.24;
-    var nearHalfW = bw * 0.50;
-    var baseY = cy + bh * 0.50;
-    var skewX = Math.tan(tiltRad) * (baseY - topY) * 0.35;
+    if (isBowlerEnd) {
+        // BOWLER'S END TV PERSPECTIVE: Far Chair/Stumps at (cx, cy), Wide Pitch Corridor coming DOWN toward Bowler's Crease (bottom)
+        var farBaseY = cy + bh * 0.50;
+        var nearY = Math.min(H - 8, farBaseY + Math.max(H * 0.42, bh * 2.1));
+        var farHalfW = bw * 0.50;
+        var nearHalfW = Math.min(W * 0.46, bw * 1.95);
+        var skewX = Math.tan(tiltRad) * (nearY - farBaseY) * 0.35;
 
-    ctx.beginPath();
-    ctx.moveTo(cx - nearHalfW, baseY);
-    ctx.lineTo(cx - farHalfW + skewX, topY);
-    ctx.lineTo(cx + farHalfW + skewX, topY);
-    ctx.lineTo(cx + nearHalfW, baseY);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(226, 190, 103, 0.08)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226, 190, 103, 0.36)';
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([6, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(cx - farHalfW, farBaseY);
+        ctx.lineTo(cx + farHalfW, farBaseY);
+        ctx.lineTo(cx + nearHalfW + skewX, nearY);
+        ctx.lineTo(cx - nearHalfW + skewX, nearY);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(226, 190, 103, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(226, 190, 103, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
 
-    // 2. Draggable Chair / Stump Target Box
+        // Batting Popping Crease & Length Zone Guide Lines (Yorker / Full / Good)
+        [0.14, 0.36, 0.62].forEach(function(frac, idx) {
+            var ly = farBaseY + (nearY - farBaseY) * frac;
+            var hw = farHalfW + (nearHalfW - farHalfW) * frac;
+            var sx = skewX * frac;
+            ctx.beginPath();
+            ctx.moveTo(cx - hw + sx, ly);
+            ctx.lineTo(cx + hw + sx, ly);
+            ctx.strokeStyle = idx === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(56,189,248,0.22)';
+            ctx.lineWidth = idx === 0 ? 1.8 : 1;
+            ctx.setLineDash(idx === 0 ? [] : [4, 4]);
+            ctx.stroke();
+        });
+        ctx.setLineDash([]);
+    } else {
+        // BEHIND BATTER PERSPECTIVE: Near Chair/Stumps at bottom, pitch narrows toward top
+        var topY = Math.max(12, cy - bh * 1.45);
+        var baseY = cy + bh * 0.50;
+        var skewX2 = Math.tan(tiltRad) * (baseY - topY) * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(cx - bw * 0.50, baseY);
+        ctx.lineTo(cx - bw * 0.24 + skewX2, topY);
+        ctx.lineTo(cx + bw * 0.24 + skewX2, topY);
+        ctx.lineTo(cx + bw * 0.50, baseY);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(226, 190, 103, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(226, 190, 103, 0.38)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // Draggable Chair / Stump Target Box
     ctx.translate(cx, cy);
     ctx.rotate(tiltRad);
-
-    ctx.fillStyle = 'rgba(226, 190, 103, 0.11)';
+    ctx.fillStyle = 'rgba(226, 190, 103, 0.12)';
     ctx.strokeStyle = '#e2be67';
     ctx.lineWidth = 2.2;
     ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
@@ -9025,38 +9324,58 @@ function drawCustomStumpAndPitchOverlay(ctx, W, H) {
 
     // Top Seat / Bails Laser Line
     ctx.beginPath();
-    ctx.moveTo(-bw / 2 - 8, -bh / 2);
-    ctx.lineTo(bw / 2 + 8, -bh / 2);
+    ctx.moveTo(-bw / 2 - 7, -bh / 2);
+    ctx.lineTo(bw / 2 + 7, -bh / 2);
     ctx.strokeStyle = '#f43f5e';
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // 3 Virtual Stumps (OFF / MID / LEG)
-    var stumpXs = [-bw * 0.34, 0, bw * 0.34];
-    stumpXs.forEach(function(sx) {
+    // 3 Virtual Stumps
+    [-bw * 0.34, 0, bw * 0.34].forEach(function(sx) {
         ctx.beginPath();
         ctx.moveTo(sx, -bh / 2 + 2);
         ctx.lineTo(sx, bh / 2 - 2);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.6;
         ctx.stroke();
     });
 
-    // Label tag
-    ctx.fillStyle = 'rgba(5, 8, 16, 0.85)';
-    ctx.fillRect(-bw / 2, -bh / 2 - 18, Math.max(92, bw), 16);
+    ctx.fillStyle = 'rgba(5, 8, 16, 0.86)';
+    ctx.fillRect(-Math.max(52, bw / 2), -bh / 2 - 17, Math.max(104, bw), 15);
     ctx.fillStyle = '#fde68a';
-    ctx.font = '800 9px Outfit, sans-serif';
+    ctx.font = '800 8.5px Outfit, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('CHAIR / STUMP ZONE', 0, -bh / 2 - 6);
+    ctx.fillText(isBowlerEnd ? 'FAR CHAIR / STUMPS' : 'CHAIR / STUMP ZONE', 0, -bh / 2 - 6);
     ctx.restore();
 }
 
+/* --- Auto Background Subtraction + Color Signature Ball Detector --- */
 function detectMovingBallInOffscreen(oCtx, oW, oH) {
     var frame = oCtx.getImageData(0, 0, oW, oH);
     var d = frame.data;
     var curLuma = new Uint8Array(oW * oH);
     var colPref = drsCalib.ballColor || 'auto';
+    var cust = drsCalib.customRGB;
+
+    // Background learning mode (22 frames)
+    if (drsBgLearnFrames > 0 && drsBgLearnAccum) {
+        for (var i = 0; i < oW * oH; i++) {
+            var ii = i * 4;
+            drsBgLearnAccum[i] += ((d[ii] * 77 + d[ii + 1] * 150 + d[ii + 2] * 29) >> 8);
+        }
+        drsBgLearnFrames--;
+        var pct = Math.round(((22 - drsBgLearnFrames) / 22) * 100);
+        if (document.getElementById('drsBgProgFill')) document.getElementById('drsBgProgFill').style.width = pct + '%';
+        if (drsBgLearnFrames === 0) {
+            drsStaticBgLuma = new Uint8Array(oW * oH);
+            for (var j = 0; j < oW * oH; j++) drsStaticBgLuma[j] = Math.round(drsBgLearnAccum[j] / 22);
+            drsBgLearnAccum = null;
+            if (document.getElementById('drsBgProgWrap')) document.getElementById('drsBgProgWrap').style.display = 'none';
+            if (document.getElementById('drsBgStatusTxt')) document.getElementById('drsBgStatusTxt').textContent = '✓ Static Background Locked! Only moving ball will track.';
+            showToast('🧠 Background Model Locked!');
+        }
+        return null;
+    }
 
     var sumX = 0, sumY = 0, sumW = 0, count = 0;
     for (var y = 6; y < oH - 6; y += 2) {
@@ -9067,61 +9386,91 @@ function detectMovingBallInOffscreen(oCtx, oW, oH) {
             var luma = (r * 77 + g * 150 + b * 29) >> 8;
             curLuma[p] = luma;
 
-            if (drsPrevFrameLuma) {
-                var diff = Math.abs(luma - drsPrevFrameLuma[p]);
-                if (diff > 28) {
-                    var colorWeight = 1;
-                    if (colPref === 'neon') {
-                        colorWeight = (g > 130 && r > 105 && b < 115) ? 4.5 : 0.15;
-                    } else if (colPref === 'red') {
-                        colorWeight = (r > 135 && r > g * 1.35 && r > b * 1.35) ? 4.5 : 0.15;
-                    } else if (colPref === 'white') {
-                        colorWeight = (r > 185 && g > 185 && b > 185) ? 4.0 : 0.2;
-                    } else {
-                        // Auto Motion: boost bright/vivid small moving objects
-                        var maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
-                        colorWeight = ((maxC - minC) > 45 || luma > 165) ? 2.2 : 1.0;
-                    }
-                    var w = (diff - 24) * colorWeight;
-                    if (w > 10) {
-                        sumX += x * w;
-                        sumY += y * w;
-                        sumW += w;
-                        count++;
-                    }
+            var refLuma = drsStaticBgLuma ? drsStaticBgLuma[p] : (drsPrevFrameLuma ? drsPrevFrameLuma[p] : luma);
+            var diff = Math.abs(luma - refLuma);
+            var frameDiff = drsPrevFrameLuma ? Math.abs(luma - drsPrevFrameLuma[p]) : diff;
+
+            if (diff > 26 && frameDiff > 16) {
+                var colorWeight = 1;
+                if (colPref === 'custom' && cust) {
+                    var cDist = Math.abs(r - cust.r) + Math.abs(g - cust.g) + Math.abs(b - cust.b);
+                    colorWeight = cDist < 95 ? 5.5 : (cDist < 150 ? 2.0 : 0.1);
+                } else if (colPref === 'neon') {
+                    colorWeight = (g > 130 && r > 105 && b < 115) ? 4.8 : 0.15;
+                } else if (colPref === 'red') {
+                    colorWeight = (r > 135 && r > g * 1.35 && r > b * 1.35) ? 4.8 : 0.15;
+                } else if (colPref === 'white') {
+                    colorWeight = (r > 185 && g > 185 && b > 185) ? 4.2 : 0.2;
+                } else {
+                    var maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+                    colorWeight = ((maxC - minC) > 45 || luma > 165) ? 2.3 : 1.0;
+                }
+                var w = (diff - 20) * colorWeight;
+                if (w > 10) {
+                    sumX += x * w; sumY += y * w; sumW += w; count++;
                 }
             }
         }
     }
     drsPrevFrameLuma = curLuma;
 
-    // Reject tiny noise (< 4 samples) or huge full-body camera shake (> 650 samples)
-    if (count >= 4 && count <= 650 && sumW > 0) {
+    if (count >= 3 && count <= 600 && sumW > 0) {
         return { nx: (sumX / sumW) / oW, ny: (sumY / sumW) / oH, ts: performance.now(), strength: count };
     }
     return null;
 }
 
-var drsLiveLastResult = null;
-var drsLiveResultUntil = 0;
-
-function computeQuickLiveDeliveryResult(pts) {
-    if (!pts || pts.length < 3) return null;
-    var rel = pts[0];
-    var imp = pts[pts.length - 1];
-    var bnc = pts[Math.floor(pts.length / 2)];
-    var maxY = -1;
-    for (var i = 1; i < pts.length - 1; i++) {
-        if (pts[i].ny > maxY) { maxY = pts[i].ny; bnc = pts[i]; }
+/* --- Multi-Point Kalman Smoothing + Parabolic Physics & Spin/Turn Calculator --- */
+function smoothTrackedPoints(rawPts) {
+    if (!rawPts || rawPts.length < 3) return rawPts || [];
+    var out = [rawPts[0]];
+    for (var i = 1; i < rawPts.length - 1; i++) {
+        out.push({
+            nx: rawPts[i - 1].nx * 0.2 + rawPts[i].nx * 0.6 + rawPts[i + 1].nx * 0.2,
+            ny: rawPts[i - 1].ny * 0.2 + rawPts[i].ny * 0.6 + rawPts[i + 1].ny * 0.2,
+            ts: rawPts[i].ts,
+            frameIdx: rawPts[i].frameIdx
+        });
     }
+    out.push(rawPts[rawPts.length - 1]);
+    return out;
+}
+
+function computeAdvancedHawkEyePhysics(rel, bnc, imp, allPts, snickoPeak) {
+    var isBowlerEnd = (drsCalib.perspective !== 'batter');
+
+    // 1. Speed Radar from Batting Crease -> Bowling Crease (Feet)
     var distMeters = (drsCalib.pitchFeet || 30) * 0.3048;
-    var dtMs = Math.max(120, Math.abs((imp.ts || 0) - (rel.ts || 0)));
-    var speedKmh = Math.min(162, Math.max(22, (distMeters / (dtMs / 1000)) * 3.6));
+    var dtMs = Math.abs((imp.ts || 0) - (rel.ts || 0));
+    if (dtMs < 95) {
+        var span = Math.max(2, Math.abs((imp.frameIdx || 0) - (rel.frameIdx || 0)));
+        dtMs = (span / 28) * 1000;
+    }
+    var speedKmh = Math.min(164, Math.max(24, (distMeters / Math.max(0.17, dtMs / 1000)) * 3.6));
     var speedMph = speedKmh * 0.621371;
 
-    var dx = imp.nx - bnc.nx, dy = imp.ny - bnc.ny;
-    var proj = { nx: imp.nx + dx * 0.45, ny: imp.ny + dy * 0.45 + 0.018 };
+    // 2. Deviation / Spin-Swing Turn Angle (degrees between Pre-Bounce & Post-Bounce vectors)
+    var v1x = bnc.nx - rel.nx, v1y = bnc.ny - rel.ny;
+    var v2x = imp.nx - bnc.nx, v2y = imp.ny - bnc.ny;
+    var a1 = Math.atan2(v1y, v1x), a2 = Math.atan2(v2y, v2x);
+    var turnRad = a2 - a1;
+    while (turnRad > Math.PI) turnRad -= Math.PI * 2;
+    while (turnRad < -Math.PI) turnRad += Math.PI * 2;
+    var turnDeg = Math.max(-18, Math.min(18, +(turnRad * 180 / Math.PI * 0.35).toFixed(1)));
+    var swingTag = Math.abs(turnDeg) < 0.8 ? 'STRAIGHT' : (turnDeg > 0 ? ('TURN +' + turnDeg + '°') : ('TURN ' + turnDeg + '°'));
 
+    // 3. Pitching Length Classification (Yorker / Full / Good Length / Short)
+    var farBaseY = drsCalib.yPct + drsCalib.hPct * 0.50;
+    var distFromStumpNorm = isBowlerEnd ? Math.max(0, bnc.ny - farBaseY) : Math.max(0, farBaseY - bnc.ny);
+    var lengthTag = distFromStumpNorm < 0.08 ? 'YORKER' : (distFromStumpNorm < 0.19 ? 'FULL LENGTH' : (distFromStumpNorm < 0.34 ? 'GOOD LENGTH' : 'SHORT PITCH'));
+
+    // 4. Quadratic Curve Extrapolation past Pad Impact to Custom Chair/Stump Plane
+    var dx = imp.nx - bnc.nx, dy = imp.ny - bnc.ny;
+    var projX = imp.nx + dx * 0.42 + (turnDeg * 0.0018);
+    var projY = imp.ny + dy * 0.42 + (isBowlerEnd ? -0.008 : 0.016);
+    var proj = { nx: projX, ny: projY };
+
+    // 5. Evaluate against Custom Chair/Stump Box
     var leftEdge = drsCalib.xPct - drsCalib.wPct / 2;
     var rightEdge = drsCalib.xPct + drsCalib.wPct / 2;
     var topEdge = drsCalib.yPct - drsCalib.hPct / 2;
@@ -9129,19 +9478,38 @@ function computeQuickLiveDeliveryResult(pts) {
     var marginUmps = drsCalib.wPct * 0.14;
 
     var pitching = (bnc.nx >= leftEdge && bnc.nx <= rightEdge) ? 'IN LINE' : (bnc.nx < leftEdge ? 'OUTSIDE OFF' : 'OUTSIDE LEG');
-    var impact = (imp.nx >= leftEdge && imp.nx <= rightEdge) ? 'IN LINE' : (imp.nx < leftEdge ? 'OUTSIDE OFF' : 'OUTSIDE LEG');
-    var inXCore = (proj.nx >= leftEdge + marginUmps && proj.nx <= rightEdge - marginUmps);
-    var inXEdge = (proj.nx >= leftEdge - marginUmps * 0.5 && proj.nx <= rightEdge + marginUmps * 0.5);
-    var inYCore = (proj.ny >= topEdge + drsCalib.hPct * 0.08 && proj.ny <= botEdge);
-    var inYEdge = (proj.ny >= topEdge - drsCalib.hPct * 0.06 && proj.ny <= botEdge + 0.04);
+    var impactStr = (imp.nx >= leftEdge && imp.nx <= rightEdge) ? 'IN LINE' : (imp.nx < leftEdge ? 'OUTSIDE OFF' : 'OUTSIDE LEG');
 
-    var wickets = proj.ny < topEdge - drsCalib.hPct * 0.06 ? 'OVER STUMPS' : (inXCore && inYCore ? 'HITTING' : (inXEdge && inYEdge ? "UMPIRE'S CALL" : 'MISSING'));
+    var inXCore = (projX >= leftEdge + marginUmps && projX <= rightEdge - marginUmps);
+    var inXEdge = (projX >= leftEdge - marginUmps * 0.5 && projX <= rightEdge + marginUmps * 0.5);
+    var inYCore = (projY >= topEdge + drsCalib.hPct * 0.08 && projY <= botEdge);
+    var inYEdge = (projY >= topEdge - drsCalib.hPct * 0.06 && projY <= botEdge + 0.04);
+
+    var wickets = projY < topEdge - drsCalib.hPct * 0.06 ? 'OVER STUMPS' : (inXCore && inYCore ? 'HITTING' : (inXEdge && inYEdge ? "UMPIRE'S CALL" : 'MISSING'));
+    var hasEdge = (snickoPeak > 0.44);
+
     var decision = 'NOT OUT';
     var cls = '';
-    if (pitching !== 'OUTSIDE LEG' && impact === 'IN LINE' && wickets === 'HITTING') { decision = 'OUT — LBW!'; cls = 'is-out'; }
-    else if (pitching !== 'OUTSIDE LEG' && impact === 'IN LINE' && wickets === "UMPIRE'S CALL") { decision = "UMPIRE'S CALL"; cls = 'is-umpires'; }
+    if (hasEdge) {
+        decision = 'NOT OUT (BAT EDGE!)';
+        cls = '';
+    } else if (pitching !== 'OUTSIDE LEG' && impactStr === 'IN LINE' && wickets === 'HITTING') {
+        decision = 'OUT — LBW!';
+        cls = 'is-out';
+    } else if (pitching !== 'OUTSIDE LEG' && impactStr === 'IN LINE' && wickets === "UMPIRE'S CALL") {
+        decision = "UMPIRE'S CALL";
+        cls = 'is-umpires';
+    }
 
-    return { release: rel, bounce: bnc, impact: imp, proj: proj, speedKmh: speedKmh, speedMph: speedMph, pitching: pitching, impactStr: impact, wickets: wickets, decision: decision, cls: cls };
+    return {
+        release: rel, bounce: bnc, impact: imp, proj: proj,
+        points: allPts || [rel, bnc, imp],
+        speedKmh: speedKmh, speedMph: speedMph,
+        turnDeg: turnDeg, swingTag: swingTag, lengthTag: lengthTag,
+        pitching: pitching, impactStr: impactStr, wickets: wickets,
+        hasEdge: hasEdge, snickoPeak: snickoPeak || 0,
+        decision: decision, cls: cls
+    };
 }
 
 function drsLoopTick() {
@@ -9151,60 +9519,61 @@ function drsLoopTick() {
     if (video && canvas && video.readyState >= 2) {
         var ctx = canvas.getContext('2d');
         var W = canvas.width, H = canvas.height;
+        var nowTs = performance.now();
+
         ctx.save();
         ctx.filter = getDrsCanvasFilterStr();
         ctx.drawImage(video, 0, 0, W, H);
         ctx.restore();
 
-        var nowTs = performance.now();
-        if (drsMode === 'armed' && drsOffscreenCtx) {
+        var audioEnergy = sampleUltraEdgeAudio(nowTs);
+
+        if (drsOffscreenCtx) {
             var oW = drsOffscreenCanvas.width, oH = drsOffscreenCanvas.height;
             drsOffscreenCtx.drawImage(video, 0, 0, oW, oH);
-            var det = detectMovingBallInOffscreen(drsOffscreenCtx, oW, oH);
 
-            var snapUrl = drsOffscreenCanvas.toDataURL('image/jpeg', 0.72);
-            drsRingBuffer.push({ imgUrl: snapUrl, ts: nowTs, det: det });
-            if (drsRingBuffer.length > 55) drsRingBuffer.shift();
+            if (drsBgLearnFrames > 0) {
+                detectMovingBallInOffscreen(drsOffscreenCtx, oW, oH);
+            } else if (drsMode === 'armed') {
+                var det = detectMovingBallInOffscreen(drsOffscreenCtx, oW, oH);
+                var snapUrl = drsOffscreenCanvas.toDataURL('image/jpeg', 0.72);
+                drsRingBuffer.push({ imgUrl: snapUrl, ts: nowTs, det: det, audio: audioEnergy });
+                if (drsRingBuffer.length > 55) drsRingBuffer.shift();
 
-            if (det) {
-                drsTrackedPoints.push(det);
-                if (drsTrackedPoints.length > 42) drsTrackedPoints.shift();
-                drsLastTrackMotionTs = nowTs;
+                if (det) {
+                    drsTrackedPoints.push(det);
+                    if (drsTrackedPoints.length > 42) drsTrackedPoints.shift();
+                    drsLastTrackMotionTs = nowTs;
 
-                // Draw LIVE glowing target lock-on reticle around moving ball in real-time!
-                var bx = det.nx * W, by = det.ny * H;
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(bx, by, 13, 0, Math.PI * 2);
-                ctx.strokeStyle = '#38bdf8';
-                ctx.lineWidth = 2.4;
-                ctx.stroke();
-                ctx.beginPath();
-                ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#fde68a';
-                ctx.fill();
-                ctx.restore();
-            } else if (drsTrackedPoints.length >= 4 && (nowTs - drsLastTrackMotionTs) > 320) {
-                // Real-time delivery completed! Compute live Speed & LBW overlay immediately
-                var liveRes = computeQuickLiveDeliveryResult(drsTrackedPoints);
-                if (liveRes) {
+                    var bx = det.nx * W, by = det.ny * H;
+                    ctx.save();
+                    ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = '#fde68a'; ctx.fill();
+                    ctx.restore();
+                } else if (drsTrackedPoints.length >= 4 && (nowTs - drsLastTrackMotionTs) > 320) {
+                    var sm = smoothTrackedPoints(drsTrackedPoints);
+                    var rel = sm[0], imp = sm[sm.length - 1];
+                    var bnc = sm[Math.floor(sm.length / 2)];
+                    var peakAudio = drsRingBuffer.slice(-18).reduce(function(mx, f) { return Math.max(mx, f.audio || 0); }, 0);
+                    var liveRes = computeAdvancedHawkEyePhysics(rel, bnc, imp, sm, peakAudio);
+
                     drsLiveLastResult = liveRes;
-                    drsLiveResultUntil = nowTs + 3800;
+                    drsLiveResultUntil = nowTs + 4000;
+                    recordFastestBallIfHigher(liveRes.speedKmh, liveRes.speedMph);
 
                     var hud = document.getElementById('drsSpeedHud');
                     if (hud) hud.style.display = 'flex';
                     if (document.getElementById('drsSpeedVal')) document.getElementById('drsSpeedVal').textContent = liveRes.speedKmh.toFixed(1) + ' km/h';
-                    if (document.getElementById('drsSpeedMph')) document.getElementById('drsSpeedMph').textContent = liveRes.speedMph.toFixed(1) + ' mph • ' + drsCalib.pitchFeet + 'ft';
+                    if (document.getElementById('drsSpeedMph')) document.getElementById('drsSpeedMph').textContent = liveRes.speedMph.toFixed(1) + ' mph • ' + liveRes.swingTag;
 
                     var vStrip = document.getElementById('drsLiveVerdictStrip');
                     var vTxt = document.getElementById('drsLiveVerdictText');
                     var vDet = document.getElementById('drsLiveVerdictDetail');
-                    if (vStrip) {
-                        vStrip.style.display = 'flex';
-                        vStrip.className = 'drs-live-verdict-strip ' + liveRes.cls;
-                    }
+                    if (vStrip) { vStrip.style.display = 'flex'; vStrip.className = 'drs-live-verdict-strip ' + liveRes.cls; }
                     if (vTxt) vTxt.textContent = liveRes.decision + ' • ' + liveRes.speedKmh.toFixed(1) + ' km/h';
-                    if (vDet) vDet.textContent = liveRes.pitching + ' • ' + liveRes.wickets;
+                    if (vDet) vDet.textContent = liveRes.lengthTag + ' • ' + liveRes.wickets;
 
                     var autoFreeze = !!(document.getElementById('drsAutoFreezeCb') && document.getElementById('drsAutoFreezeCb').checked);
                     drsTrackedPoints = [];
@@ -9212,42 +9581,19 @@ function drsLoopTick() {
                         captureAndAnalyzeDrsBall();
                         return;
                     }
-                } else {
-                    drsTrackedPoints = [];
                 }
-            }
 
-            // Draw live real-time motion trail
-            if (drsTrackedPoints.length >= 2) {
-                ctx.beginPath();
-                drsTrackedPoints.slice(-16).forEach(function(pt, i) {
-                    if (i === 0) ctx.moveTo(pt.nx * W, pt.ny * H);
-                    else ctx.lineTo(pt.nx * W, pt.ny * H);
-                });
-                ctx.strokeStyle = '#38bdf8';
-                ctx.lineWidth = 3.6;
-                ctx.stroke();
-            }
+                if (drsTrackedPoints.length >= 2) {
+                    ctx.beginPath();
+                    drsTrackedPoints.slice(-16).forEach(function(pt, i) {
+                        if (i === 0) ctx.moveTo(pt.nx * W, pt.ny * H); else ctx.lineTo(pt.nx * W, pt.ny * H);
+                    });
+                    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5; ctx.stroke();
+                }
 
-            // Draw real-time projected Hawk-Eye path on live camera for 3.8s after each ball!
-            if (drsLiveLastResult && nowTs < drsLiveResultUntil) {
-                var lr = drsLiveLastResult;
-                ctx.beginPath();
-                ctx.moveTo(lr.release.nx * W, lr.release.ny * H);
-                ctx.lineTo(lr.bounce.nx * W, lr.bounce.ny * H);
-                ctx.lineTo(lr.impact.nx * W, lr.impact.ny * H);
-                ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
-                ctx.lineWidth = 3.5;
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.moveTo(lr.impact.nx * W, lr.impact.ny * H);
-                ctx.lineTo(lr.proj.nx * W, lr.proj.ny * H);
-                ctx.strokeStyle = lr.wickets === 'HITTING' ? '#f43f5e' : '#34d399';
-                ctx.lineWidth = 4;
-                ctx.setLineDash([6, 4]);
-                ctx.stroke();
-                ctx.setLineDash([]);
+                if (drsLiveLastResult && nowTs < drsLiveResultUntil) {
+                    drawHawkEyeTrajectoryLines(ctx, W, H, drsLiveLastResult);
+                }
             }
         }
 
@@ -9256,39 +9602,198 @@ function drsLoopTick() {
     drsAnimId = requestAnimationFrame(drsLoopTick);
 }
 
+function drawHawkEyeTrajectoryLines(ctx, W, H, res) {
+    if (!res) return;
+    var rel = res.release, bnc = res.bounce, imp = res.impact, prj = res.proj;
+    // Smooth Quadratic Arc (Release -> Bounce)
+    ctx.beginPath();
+    ctx.moveTo(rel.nx * W, rel.ny * H);
+    ctx.quadraticCurveTo(((rel.nx + bnc.nx) / 2) * W, (Math.min(rel.ny, bnc.ny) - 0.05) * H, bnc.nx * W, bnc.ny * H);
+    ctx.lineTo(imp.nx * W, imp.ny * H);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Projected Path (Impact -> Stump/Chair Plane)
+    var isHit = (res.wickets === 'HITTING');
+    ctx.beginPath();
+    ctx.moveTo(imp.nx * W, imp.ny * H);
+    ctx.lineTo(prj.nx * W, prj.ny * H);
+    ctx.strokeStyle = isHit ? '#f43f5e' : '#34d399';
+    ctx.lineWidth = 4.5;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    function drawDot(pt, color, lbl) {
+        ctx.beginPath(); ctx.arc(pt.nx * W, pt.ny * H, 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 8.5px Outfit, sans-serif';
+        ctx.fillText(lbl, pt.nx * W + 9, pt.ny * H + 3);
+    }
+    drawDot(rel, '#a78bfa', 'REL');
+    drawDot(bnc, '#f5c542', 'PITCH');
+    drawDot(imp, '#fb7185', 'IMPACT');
+    drawDot(prj, isHit ? '#e11d48' : '#10b981', isHit ? 'HIT!' : 'PROJ');
+}
+
+/* --- 3D VIRTUAL HAWK-EYE STADIUM PITCH RENDERER --- */
+function renderVirtual3DHawkEyeCanvas(ctx, W, H, res) {
+    // Deep Stadium Night Sky + Floodlight Radial Glow
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#040812');
+    sky.addColorStop(0.32, '#0c192c');
+    sky.addColorStop(1, '#072415');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stadium Outfield Grass
+    var grass = ctx.createLinearGradient(0, H * 0.28, 0, H);
+    grass.addColorStop(0, '#0f3d24');
+    grass.addColorStop(1, '#0a2b18');
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, H * 0.28, W, H * 0.72);
+
+    // 3D Perspective Pitch Mat (Bowler's End TV View: Wide at bottom, Narrow at far stumps)
+    var farY = H * 0.34, nearY = H * 0.96;
+    var farHalf = W * 0.14, nearHalf = W * 0.38;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - farHalf, farY);
+    ctx.lineTo(W / 2 + farHalf, farY);
+    ctx.lineTo(W / 2 + nearHalf, nearY);
+    ctx.lineTo(W / 2 - nearHalf, nearY);
+    ctx.closePath();
+    var mat = ctx.createLinearGradient(0, farY, 0, nearY);
+    mat.addColorStop(0, '#c8b282');
+    mat.addColorStop(1, '#9c8659');
+    ctx.fillStyle = mat;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Stump-to-Stump Red/Gold Hawk-Eye Corridor Strip
+    var corFar = farHalf * 0.38, corNear = nearHalf * 0.38;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - corFar, farY);
+    ctx.lineTo(W / 2 + corFar, farY);
+    ctx.lineTo(W / 2 + corNear, nearY);
+    ctx.lineTo(W / 2 - corNear, nearY);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(226, 190, 103, 0.18)';
+    ctx.fill();
+
+    // Popping Crease & Length Markers
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(W / 2 - farHalf * 1.15, farY + 26); ctx.lineTo(W / 2 + farHalf * 1.15, farY + 26); ctx.stroke();
+
+    // 3D Far Chair / Stumps Target Plane
+    var stW = corFar * 2, stH = 54;
+    ctx.fillStyle = 'rgba(226, 190, 103, 0.18)';
+    ctx.strokeStyle = '#e2be67';
+    ctx.lineWidth = 2;
+    ctx.fillRect(W / 2 - stW / 2, farY - stH, stW, stH);
+    ctx.strokeRect(W / 2 - stW / 2, farY - stH, stW, stH);
+    [-stW * 0.34, 0, stW * 0.34].forEach(function(sx) {
+        ctx.beginPath(); ctx.moveTo(W / 2 + sx, farY - stH + 3); ctx.lineTo(W / 2 + sx, farY);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.stroke();
+    });
+    // Bails
+    ctx.beginPath(); ctx.moveTo(W / 2 - stW * 0.36, farY - stH + 3); ctx.lineTo(W / 2 + stW * 0.36, farY - stH + 3);
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3; ctx.stroke();
+
+    if (!res) return;
+    // Map normalized coordinates onto the 3D Virtual Pitch
+    function mapTo3D(pt, depthFrac) {
+        var offsetFromCenter = (pt.nx - drsCalib.xPct) / Math.max(0.08, drsCalib.wPct);
+        var y = farY + (nearY - farY) * depthFrac;
+        var halfCor = corFar + (corNear - corFar) * depthFrac;
+        var x = W / 2 + offsetFromCenter * (halfCor * 2);
+        return { x: x, y: y };
+    }
+    var pRel = mapTo3D(res.release, 0.88);
+    var pBnc = mapTo3D(res.bounce, 0.36);
+    var pImp = mapTo3D(res.impact, 0.12);
+    var pPrj = mapTo3D(res.proj, 0.0);
+    pRel.y -= 52; // Release height above pitch
+    pImp.y -= 24; // Pad height
+    var stumpRelY = (res.proj.ny - (drsCalib.yPct - drsCalib.hPct / 2)) / Math.max(0.08, drsCalib.hPct);
+    pPrj.y = farY - stH + Math.max(-18, Math.min(stH + 10, stumpRelY * stH));
+
+    // Bounce Shadow Ring
+    ctx.beginPath(); ctx.ellipse(pBnc.x, pBnc.y, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(245, 197, 66, 0.45)'; ctx.fill();
+    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // 3D Glowing Trajectory Tube (Release -> Bounce -> Impact)
+    ctx.save();
+    ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(pRel.x, pRel.y);
+    ctx.quadraticCurveTo((pRel.x + pBnc.x) / 2, Math.min(pRel.y, pBnc.y) - 24, pBnc.x, pBnc.y);
+    ctx.lineTo(pImp.x, pImp.y);
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
+
+    // Projected Impact -> Stumps Tube
+    var isHit = (res.wickets === 'HITTING');
+    ctx.shadowColor = isHit ? '#f43f5e' : '#34d399';
+    ctx.beginPath(); ctx.moveTo(pImp.x, pImp.y); ctx.lineTo(pPrj.x, pPrj.y);
+    ctx.strokeStyle = isHit ? '#f43f5e' : '#34d399'; ctx.lineWidth = 7; ctx.setLineDash([10, 6]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Impact & Stump Hit Glowing Spheres
+    [[pRel, '#a78bfa'], [pBnc, '#f5c542'], [pImp, '#fb7185'], [pPrj, isHit ? '#e11d48' : '#10b981']].forEach(function(item) {
+        ctx.beginPath(); ctx.arc(item[0].x, item[0].y, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = item[1]; ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    });
+
+    // Bottom Broadcast Info Watermark
+    ctx.fillStyle = 'rgba(5, 8, 16, 0.78)';
+    ctx.fillRect(10, H - 30, 235, 22);
+    ctx.fillStyle = '#fde68a'; ctx.font = '900 10px Outfit, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('3D HAWK-EYE • ' + res.lengthTag + ' • ' + res.swingTag, 18, H - 15);
+}
+
 function toggleDrsAutoTrack() {
     var btn = document.getElementById('drsArmBtn');
     var badge = document.getElementById('drsTrackBadge');
-    var sub = document.getElementById('drsStatusSub');
     if (drsMode === 'armed') {
         drsMode = 'calibrate';
         if (btn) btn.textContent = '▶ RESUME LIVE TRACK';
-        if (badge) { badge.textContent = '● PAUSED / CALIBRATE'; badge.className = 'drs-track-badge'; }
-        if (sub) sub.textContent = 'Drag Chair/Stump box to align, then tap RESUME LIVE TRACK';
+        if (badge) { badge.textContent = '● PAUSED'; badge.className = 'drs-track-badge'; }
     } else {
         drsMode = 'armed';
-        drsRingBuffer = [];
-        drsTrackedPoints = [];
-        drsPrevFrameLuma = null;
+        drsRingBuffer = []; drsTrackedPoints = []; drsPrevFrameLuma = null;
         if (btn) btn.textContent = '● LIVE TRACK: ON';
-        if (badge) { badge.textContent = '● LIVE AI TRACKING'; badge.className = 'drs-track-badge armed'; }
-        if (sub) sub.textContent = 'Real-time tracking active! Bowl now (' + drsCalib.pitchFeet + 'ft speed radar)';
+        if (badge) { badge.textContent = '● LIVE AI RADAR'; badge.className = 'drs-track-badge armed'; }
         if (!drsAnimId) drsLoopTick();
     }
 }
 
 function captureAndAnalyzeDrsBall() {
     drsMode = 'review';
+    drsStudioTab = 'review';
     if (drsAnimId) { cancelAnimationFrame(drsAnimId); drsAnimId = null; }
     drsManualPinMode = '';
     updateDrsPinButtonsUI();
 
-    // Ensure at least 1 frame exists even if user tapped REVIEW without arming first
+    ['setup', 'ai', 'live', 'review'].forEach(function(k) {
+        var btn = document.getElementById('drsTabBtn_' + k);
+        var pane = document.getElementById('drsPane_' + k);
+        if (btn) btn.classList.toggle('active', k === 'review');
+        if (pane) pane.style.display = (k === 'review') ? 'block' : 'none';
+    });
+    if (document.getElementById('drsViewToggleWrap')) document.getElementById('drsViewToggleWrap').style.display = 'flex';
+
     if (!drsRingBuffer.length) {
         var video = document.getElementById('drsVideoEl');
         if (video && video.readyState >= 2 && drsOffscreenCtx) {
             drsOffscreenCtx.drawImage(video, 0, 0, drsOffscreenCanvas.width, drsOffscreenCanvas.height);
-            drsRingBuffer.push({ imgUrl: drsOffscreenCanvas.toDataURL('image/jpeg', 0.8), ts: performance.now(), det: null });
+            drsRingBuffer.push({ imgUrl: drsOffscreenCanvas.toDataURL('image/jpeg', 0.8), ts: performance.now(), det: null, audio: 0 });
         }
     }
 
@@ -9298,138 +9803,106 @@ function captureAndAnalyzeDrsBall() {
         if (fr.det) detPts.push({ nx: fr.det.nx, ny: fr.det.ny, ts: fr.ts, frameIdx: idx });
     });
 
-    // Extract Release, Bounce (pitching inflection), and Impact points
+    var isBowlerEnd = (drsCalib.perspective !== 'batter');
     var relPt, bncPt, impPt;
     if (detPts.length >= 3) {
-        relPt = detPts[0];
-        impPt = detPts[detPts.length - 1];
-        // Find bounce point where downward vertical movement slows/reverses (max ny in middle segment)
-        var bestBnc = detPts[Math.floor(detPts.length / 2)];
-        var maxY = -1;
-        for (var i = 1; i < detPts.length - 1; i++) {
-            if (detPts[i].ny > maxY) { maxY = detPts[i].ny; bestBnc = detPts[i]; }
-        }
-        bncPt = bestBnc;
+        var sm = smoothTrackedPoints(detPts);
+        relPt = sm[0];
+        impPt = sm[sm.length - 1];
+        bncPt = sm[Math.floor(sm.length / 2)];
     } else {
-        // Fallback smart defaults aligned to user's Custom Chair/Stump box (easily refined with 1-tap pins!)
         var fLast = Math.max(0, drsReviewFrames.length - 1);
         var fMid = Math.floor(fLast * 0.55);
-        relPt = { nx: drsCalib.xPct + 0.02, ny: Math.max(0.12, drsCalib.yPct - drsCalib.hPct * 1.25), ts: drsReviewFrames[0] ? drsReviewFrames[0].ts : 0, frameIdx: 0 };
-        bncPt = { nx: drsCalib.xPct + 0.01, ny: Math.min(0.88, drsCalib.yPct + drsCalib.hPct * 0.25), ts: drsReviewFrames[fMid] ? drsReviewFrames[fMid].ts : 250, frameIdx: fMid };
-        impPt = { nx: drsCalib.xPct, ny: drsCalib.yPct, ts: drsReviewFrames[fLast] ? drsReviewFrames[fLast].ts : 480, frameIdx: fLast };
+        relPt = { nx: drsCalib.xPct + 0.02, ny: isBowlerEnd ? 0.84 : 0.16, ts: drsReviewFrames[0] ? drsReviewFrames[0].ts : 0, frameIdx: 0 };
+        bncPt = { nx: drsCalib.xPct + 0.01, ny: isBowlerEnd ? Math.min(0.75, drsCalib.yPct + drsCalib.hPct * 1.1) : Math.min(0.86, drsCalib.yPct + drsCalib.hPct * 0.25), ts: drsReviewFrames[fMid] ? drsReviewFrames[fMid].ts : 240, frameIdx: fMid };
+        impPt = { nx: drsCalib.xPct, ny: drsCalib.yPct, ts: drsReviewFrames[fLast] ? drsReviewFrames[fLast].ts : 460, frameIdx: fLast };
     }
 
-    drsAnalysisResult = { release: relPt, bounce: bncPt, impact: impPt, autoTracked: detPts.length >= 3 };
+    var peakAudio = drsReviewFrames.reduce(function(mx, fr) { return Math.max(mx, fr.audio || 0); }, 0);
+    drsAnalysisResult = computeAdvancedHawkEyePhysics(relPt, bncPt, impPt, detPts, peakAudio);
+    recordFastestBallIfHigher(drsAnalysisResult.speedKmh, drsAnalysisResult.speedMph);
+
     drsReviewIdx = Math.max(0, drsReviewFrames.length - 1);
-
     var slider = document.getElementById('drsFrameSlider');
-    if (slider) {
-        slider.max = Math.max(0, drsReviewFrames.length - 1);
-        slider.value = drsReviewIdx;
-    }
+    if (slider) { slider.max = Math.max(0, drsReviewFrames.length - 1); slider.value = drsReviewIdx; }
 
     var badge = document.getElementById('drsTrackBadge');
-    if (badge) { badge.textContent = detPts.length >= 3 ? '● AI TRACK LOCKED' : '● HYBRID REVIEW'; badge.className = 'drs-track-badge review'; }
+    if (badge) { badge.textContent = detPts.length >= 3 ? '● AI TRACK LOCKED' : '● 3D REVIEW READY'; badge.className = 'drs-track-badge review'; }
     var sub = document.getElementById('drsStatusSub');
-    if (sub) sub.textContent = detPts.length >= 3 ? 'Auto-tracked trajectory! Use scrubber or pin buttons to refine.' : 'Low-contrast ball — tap SET BOUNCE / SET IMPACT on frame to fine-tune!';
-
-    if (document.getElementById('drsCalibratePanel')) document.getElementById('drsCalibratePanel').style.display = 'none';
-    if (document.getElementById('drsLiveControlsBar')) document.getElementById('drsLiveControlsBar').style.display = 'none';
-    if (document.getElementById('drsLiveVerdictStrip')) document.getElementById('drsLiveVerdictStrip').style.display = 'none';
-    if (document.getElementById('drsReviewPanel')) document.getElementById('drsReviewPanel').style.display = 'block';
+    if (sub) sub.textContent = 'Switch between CAM & 3D HAWK-EYE or scrub frames to refine';
     if (document.getElementById('drsMatchApplyRow')) document.getElementById('drsMatchApplyRow').style.display = matchActive ? 'grid' : 'none';
 
-    recomputeDrsPhysicsFromPins();
+    updateDrsReviewVerdictUI();
+    renderReviewSnickoWaveform();
+    renderDrsReviewFrame();
 }
 
 function recomputeDrsPhysicsFromPins() {
     if (!drsAnalysisResult) return;
-    var rel = drsAnalysisResult.release;
-    var bnc = drsAnalysisResult.bounce;
-    var imp = drsAnalysisResult.impact;
+    drsAnalysisResult = computeAdvancedHawkEyePhysics(
+        drsAnalysisResult.release, drsAnalysisResult.bounce, drsAnalysisResult.impact,
+        drsAnalysisResult.points, drsAnalysisResult.snickoPeak
+    );
+    recordFastestBallIfHigher(drsAnalysisResult.speedKmh, drsAnalysisResult.speedMph);
+    updateDrsReviewVerdictUI();
+    renderDrsReviewFrame();
+}
 
-    // 1. Bowling Speed Calculation from Pitch Length (Batting Crease -> Bowling Crease in Feet)
-    var distMeters = (drsCalib.pitchFeet || 30) * 0.3048;
-    var dtMs = Math.abs((imp.ts || 0) - (rel.ts || 0));
-    if (dtMs < 90) {
-        // Estimate from frame count at ~28fps if timestamps are too close
-        var frameSpan = Math.max(2, Math.abs((imp.frameIdx || 0) - (rel.frameIdx || 0)));
-        dtMs = (frameSpan / 28) * 1000;
-    }
-    var elapsedSec = Math.max(0.18, dtMs / 1000);
-    var rawKmh = (distMeters / elapsedSec) * 3.6;
-    var speedKmh = Math.min(162, Math.max(22, rawKmh));
-    var speedMph = speedKmh * 0.621371;
-    drsAnalysisResult.speedKmh = speedKmh;
-    drsAnalysisResult.speedMph = speedMph;
-
+function updateDrsReviewVerdictUI() {
+    var r = drsAnalysisResult;
+    if (!r) return;
     var hud = document.getElementById('drsSpeedHud');
     if (hud) hud.style.display = 'flex';
-    if (document.getElementById('drsSpeedVal')) document.getElementById('drsSpeedVal').textContent = speedKmh.toFixed(1) + ' km/h';
-    if (document.getElementById('drsSpeedMph')) document.getElementById('drsSpeedMph').textContent = speedMph.toFixed(1) + ' mph • ' + drsCalib.pitchFeet + 'ft';
-
-    // 2. 3D Parabolic Trajectory Projection from Bounce -> Impact -> Stump/Chair Plane
-    var dx = imp.nx - bnc.nx;
-    var dy = imp.ny - bnc.ny;
-    // Project 45% further past pad impact to the custom stump/chair plane with gravity dip
-    var projX = imp.nx + dx * 0.45;
-    var projY = imp.ny + dy * 0.45 + 0.018;
-    drsAnalysisResult.proj = { nx: projX, ny: projY };
-
-    // 3. Evaluate Pitching, Impact & Wickets against Custom Chair/Stump Box
-    var leftEdge = drsCalib.xPct - drsCalib.wPct / 2;
-    var rightEdge = drsCalib.xPct + drsCalib.wPct / 2;
-    var topEdge = drsCalib.yPct - drsCalib.hPct / 2;
-    var botEdge = drsCalib.yPct + drsCalib.hPct / 2;
-    var marginUmps = drsCalib.wPct * 0.14;
-
-    var pitching = (bnc.nx >= leftEdge && bnc.nx <= rightEdge) ? 'IN LINE' : (bnc.nx < leftEdge ? 'OUTSIDE OFF' : 'OUTSIDE LEG');
-    var impact = (imp.nx >= leftEdge && imp.nx <= rightEdge) ? 'IN LINE' : (imp.nx < leftEdge ? 'OUTSIDE OFF' : 'OUTSIDE LEG');
-
-    var wickets = 'MISSING';
-    var inXCore = (projX >= leftEdge + marginUmps && projX <= rightEdge - marginUmps);
-    var inXEdge = (projX >= leftEdge - marginUmps * 0.5 && projX <= rightEdge + marginUmps * 0.5);
-    var inYCore = (projY >= topEdge + drsCalib.hPct * 0.08 && projY <= botEdge);
-    var inYEdge = (projY >= topEdge - drsCalib.hPct * 0.06 && projY <= botEdge + 0.04);
-
-    if (projY < topEdge - drsCalib.hPct * 0.06) {
-        wickets = 'OVER STUMPS';
-    } else if (inXCore && inYCore) {
-        wickets = 'HITTING';
-    } else if (inXEdge && inYEdge) {
-        wickets = "UMPIRE'S CALL";
-    } else {
-        wickets = 'MISSING';
-    }
-
-    var decision = 'NOT OUT';
-    var decCls = '';
-    if (pitching !== 'OUTSIDE LEG' && impact === 'IN LINE' && wickets === 'HITTING') {
-        decision = 'OUT — LBW!';
-        decCls = 'is-out';
-    } else if (pitching !== 'OUTSIDE LEG' && impact === 'IN LINE' && wickets === "UMPIRE'S CALL") {
-        decision = "UMPIRE'S CALL";
-        decCls = 'is-umpires';
-    }
-
-    drsAnalysisResult.pitching = pitching;
-    drsAnalysisResult.impact = impact;
-    drsAnalysisResult.wickets = wickets;
-    drsAnalysisResult.decision = decision;
+    if (document.getElementById('drsSpeedVal')) document.getElementById('drsSpeedVal').textContent = r.speedKmh.toFixed(1) + ' km/h';
+    if (document.getElementById('drsSpeedMph')) document.getElementById('drsSpeedMph').textContent = r.speedMph.toFixed(1) + ' mph • ' + drsCalib.pitchFeet + 'ft';
 
     var banner = document.getElementById('drsDecisionBanner');
     if (banner) {
-        banner.textContent = decision + '  •  ' + speedKmh.toFixed(1) + ' km/h';
-        banner.className = 'drs-decision-banner ' + decCls;
+        banner.textContent = r.decision + '  •  ' + r.speedKmh.toFixed(1) + ' km/h';
+        banner.className = 'drs-decision-banner ' + r.cls;
     }
-    var pEl = document.getElementById('drsValPitching');
-    var iEl = document.getElementById('drsValImpact');
-    var wEl = document.getElementById('drsValWickets');
-    if (pEl) { pEl.textContent = pitching; pEl.style.color = pitching === 'OUTSIDE LEG' ? '#34d399' : '#fde68a'; }
-    if (iEl) { iEl.textContent = impact; iEl.style.color = impact === 'IN LINE' ? '#fb7185' : '#34d399'; }
-    if (wEl) { wEl.textContent = wickets; wEl.style.color = wickets === 'HITTING' ? '#fb7185' : (wickets === "UMPIRE'S CALL" ? '#fbbf24' : '#34d399'); }
+    var pEl = document.getElementById('drsValPitching'), iEl = document.getElementById('drsValImpact'), wEl = document.getElementById('drsValWickets');
+    if (pEl) { pEl.textContent = r.pitching; pEl.style.color = r.pitching === 'OUTSIDE LEG' ? '#34d399' : '#fde68a'; }
+    if (iEl) { iEl.textContent = r.impactStr; iEl.style.color = r.impactStr === 'IN LINE' ? '#fb7185' : '#34d399'; }
+    if (wEl) { wEl.textContent = r.wickets; wEl.style.color = r.wickets === 'HITTING' ? '#fb7185' : (r.wickets === "UMPIRE'S CALL" ? '#fbbf24' : '#34d399'); }
 
-    renderDrsReviewFrame();
+    if (document.getElementById('drsValLength')) document.getElementById('drsValLength').textContent = r.lengthTag;
+    if (document.getElementById('drsValDeviation')) document.getElementById('drsValDeviation').textContent = r.swingTag;
+    if (document.getElementById('drsValSnicko')) document.getElementById('drsValSnicko').textContent = r.hasEdge ? 'EDGE: SPIKE!' : (drsSnickoActive ? 'EDGE: FLAT' : 'MIC OFF');
+}
+
+function renderReviewSnickoWaveform() {
+    var c = document.getElementById('drsReviewSnickoCanvas');
+    var pill = document.getElementById('drsSnickoVerdictPill');
+    if (!c) return;
+    var ctx = c.getContext('2d');
+    var W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+
+    var samples = drsReviewFrames.map(function(f) { return f.audio || 0; });
+    var peak = samples.reduce(function(m, v) { return Math.max(m, v); }, 0);
+    if (pill) {
+        if (!drsSnickoActive && peak === 0) { pill.textContent = 'MIC OFF'; pill.style.color = 'var(--muted)'; }
+        else if (peak > 0.44) { pill.textContent = 'SPIKE DETECTED!'; pill.style.color = '#fb7185'; }
+        else { pill.textContent = 'FLAT LINE • NO EDGE'; pill.style.color = '#34d399'; }
+    }
+    if (samples.length < 2) return;
+    ctx.beginPath();
+    samples.forEach(function(e, idx) {
+        var x = (idx / (samples.length - 1)) * W;
+        var amp = Math.max(1.2, e * (H * 0.44)) * (idx % 2 === 0 ? 1 : -1);
+        if (idx === 0) ctx.moveTo(x, H / 2 + amp); else ctx.lineTo(x, H / 2 + amp);
+    });
+    ctx.strokeStyle = peak > 0.44 ? '#f43f5e' : '#34d399';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Current frame playhead
+    var px = (drsReviewIdx / Math.max(1, samples.length - 1)) * W;
+    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke();
 }
 
 function renderDrsReviewFrame() {
@@ -9437,71 +9910,30 @@ function renderDrsReviewFrame() {
     if (!canvas) return;
     var ctx = canvas.getContext('2d');
     var W = canvas.width, H = canvas.height;
-    var fr = drsReviewFrames[drsReviewIdx];
-
     var cntEl = document.getElementById('drsFrameCounter');
     if (cntEl) cntEl.textContent = 'FRAME ' + (drsReviewIdx + 1) + ' / ' + Math.max(1, drsReviewFrames.length);
+    renderReviewSnickoWaveform();
 
-    function drawHawkEyeOverlay() {
-        drawCustomStumpAndPitchOverlay(ctx, W, H);
-        if (!drsAnalysisResult) return;
-        var rel = drsAnalysisResult.release;
-        var bnc = drsAnalysisResult.bounce;
-        var imp = drsAnalysisResult.impact;
-        var prj = drsAnalysisResult.proj;
-
-        // Tracked Ball Path (Release -> Bounce -> Impact)
-        ctx.beginPath();
-        ctx.moveTo(rel.nx * W, rel.ny * H);
-        ctx.lineTo(bnc.nx * W, bnc.ny * H);
-        ctx.lineTo(imp.nx * W, imp.ny * H);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        // Projected Path (Impact -> Stump/Chair Plane)
-        var isHit = (drsAnalysisResult.wickets === 'HITTING');
-        ctx.beginPath();
-        ctx.moveTo(imp.nx * W, imp.ny * H);
-        ctx.lineTo(prj.nx * W, prj.ny * H);
-        ctx.strokeStyle = isHit ? '#f43f5e' : '#34d399';
-        ctx.lineWidth = 4.5;
-        ctx.setLineDash([7, 5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Glowing Markers
-        function drawDot(pt, color, lbl) {
-            ctx.beginPath();
-            ctx.arc(pt.nx * W, pt.ny * H, 7, 0, Math.PI * 2);
-            ctx.fillStyle = color;
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '900 9px Outfit, sans-serif';
-            ctx.fillText(lbl, pt.nx * W + 10, pt.ny * H + 3);
-        }
-        drawDot(rel, '#a78bfa', 'REL');
-        drawDot(bnc, '#f5c542', 'PITCH');
-        drawDot(imp, '#fb7185', 'IMPACT');
-        drawDot(prj, isHit ? '#e11d48' : '#10b981', isHit ? 'HIT!' : 'PROJ');
+    if (drsRenderView === '3d') {
+        renderVirtual3DHawkEyeCanvas(ctx, W, H, drsAnalysisResult);
+        return;
     }
 
+    var fr = drsReviewFrames[drsReviewIdx];
     if (fr && fr.imgUrl) {
         var img = new Image();
         img.onload = function() {
             ctx.clearRect(0, 0, W, H);
             ctx.drawImage(img, 0, 0, W, H);
             applyUnsharpClarityPass(ctx, W, H);
-            drawHawkEyeOverlay();
+            drawCustomStumpAndPitchOverlay(ctx, W, H);
+            drawHawkEyeTrajectoryLines(ctx, W, H, drsAnalysisResult);
         };
         img.src = fr.imgUrl;
     } else {
-        ctx.fillStyle = '#070a12';
-        ctx.fillRect(0, 0, W, H);
-        drawHawkEyeOverlay();
+        ctx.fillStyle = '#070a12'; ctx.fillRect(0, 0, W, H);
+        drawCustomStumpAndPitchOverlay(ctx, W, H);
+        drawHawkEyeTrajectoryLines(ctx, W, H, drsAnalysisResult);
     }
 }
 
@@ -9536,15 +9968,14 @@ function toggleDrsSloMoPlayback() {
         var sl = document.getElementById('drsFrameSlider');
         if (sl) sl.value = drsReviewIdx;
         renderDrsReviewFrame();
-    }, 140);
+    }, 135);
 }
 
 function setDrsManualPinMode(pinType) {
+    if (drsRenderView === '3d') setDrsRenderView('camera');
     drsManualPinMode = (drsManualPinMode === pinType) ? '' : pinType;
     updateDrsPinButtonsUI();
-    if (drsManualPinMode) {
-        showToast('👆 Tap on the frame where the ball ' + drsManualPinMode.toUpperCase() + ' occurred');
-    }
+    if (drsManualPinMode) showToast('👆 Tap on camera frame to pin ' + drsManualPinMode.toUpperCase());
 }
 
 function updateDrsPinButtonsUI() {
@@ -9562,37 +9993,27 @@ function applyManualDrsPin(pinType, nx, ny) {
     drsManualPinMode = '';
     updateDrsPinButtonsUI();
     recomputeDrsPhysicsFromPins();
-    showToast('✓ Updated ' + pinType.toUpperCase() + ' point & recalculated!');
+    showToast('✓ ' + pinType.toUpperCase() + ' updated & recalculated!');
 }
 
 function resetDrsToLiveCamera() {
-    stopDrsSloMoPlayback();
-    drsMode = 'armed';
-    drsManualPinMode = '';
     drsRingBuffer = [];
     drsTrackedPoints = [];
     drsAnalysisResult = null;
     drsLiveLastResult = null;
     drsLiveResultUntil = 0;
-    updateDrsPinButtonsUI();
-
-    if (document.getElementById('drsReviewPanel')) document.getElementById('drsReviewPanel').style.display = 'none';
-    if (document.getElementById('drsCalibratePanel')) document.getElementById('drsCalibratePanel').style.display = 'block';
-    if (document.getElementById('drsLiveControlsBar')) document.getElementById('drsLiveControlsBar').style.display = 'grid';
     if (document.getElementById('drsSpeedHud')) document.getElementById('drsSpeedHud').style.display = 'none';
     if (document.getElementById('drsLiveVerdictStrip')) document.getElementById('drsLiveVerdictStrip').style.display = 'none';
-    var armBtn = document.getElementById('drsArmBtn');
-    if (armBtn) armBtn.textContent = '● LIVE TRACK: ON';
-    var badge = document.getElementById('drsTrackBadge');
-    if (badge) { badge.textContent = '● LIVE AI TRACKING'; badge.className = 'drs-track-badge armed'; }
-    var sub = document.getElementById('drsStatusSub');
-    if (sub) sub.textContent = 'Real-time tracking active! Bowl now or drag Chair/Stump box';
-
-    if (drsStream && !drsAnimId) drsLoopTick();
+    setDrsStudioTab('live');
 }
 
 function applyDrsVerdictToMatch(verdict) {
     var spdTxt = (drsAnalysisResult && drsAnalysisResult.speedKmh) ? (' (' + drsAnalysisResult.speedKmh.toFixed(1) + ' km/h)') : '';
+    var side = getActiveDrsReviewSide();
+    if (verdict === 'notout' && drsAnalysisResult && drsAnalysisResult.wickets === 'MISSING' && drsReviewsRemaining[side] > 0) {
+        drsReviewsRemaining[side] = Math.max(0, drsReviewsRemaining[side] - 1);
+    }
+    updateDrsQuotaAndFastestUI();
     closeHawkEyeDrsModal();
     if (!matchActive) return;
     if (verdict === 'out') {
