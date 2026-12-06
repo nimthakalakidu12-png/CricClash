@@ -3677,3 +3677,445 @@ body.theme-pearl .nrr-result-card {
   color: #ffffff !important;
   border: none !important;
 }
+
+/* ==========================================================================
+   V22 ELITE PRO — PROJECTED SCORE BANDS, TV INNINGS SLIDE, FORM BADGES,
+   MILESTONE COUNTDOWN, AMOLED BATTERY-SAVER & DESKTOP/TABLET WIDE DASHBOARD
+   ========================================================================== */
+
+.proj-bands-strip {
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.proj-bands-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 5px;
+}
+.proj-band-cell {
+  padding: 5px 6px;
+  border-radius: 9px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.proj-band-cell.par { border-color: rgba(226, 190, 103, 0.40); }
+.proj-band-cell.beast { border-color: rgba(244, 63, 94, 0.45); }
+
+.milestone-countdown-pill {
+  margin-top: 7px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(226, 190, 103, 0.14), rgba(52, 211, 153, 0.09));
+  border: 1px solid rgba(226, 190, 103, 0.35);
+  font-size: 8.5px;
+  font-weight: 800;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.form-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1.5px 6px;
+  border-radius: 99px;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.form-badge-tag.fire {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #fbbf24;
+}
+.form-badge-tag.clutch {
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+.form-badge-tag.cold {
+  background: rgba(96, 165, 250, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  color: #93c5fd;
+}
+
+.tv-innings-slide-card {
+  background: linear-gradient(155deg, rgba(16, 20, 34, 0.97), rgba(6, 8, 15, 0.99)) !important;
+  border: 1.5px solid var(--gold) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88), 0 0 36px rgba(226, 190, 103, 0.22) !important;
+  animation: tvSlideInRight 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes tvSlideInRight {
+  0% { opacity: 0; transform: translateX(48px) scale(0.95); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+.tv-target-callout {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 15px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(226, 190, 103, 0.18), rgba(52, 211, 153, 0.12));
+  border: 1px solid var(--border-hi);
+}
+
+body.amoled-battery-saver,
+body.amoled-battery-saver.theme-pearl {
+  --bg: #000000 !important;
+  --bg-grad: none !important;
+  --card: #000000 !important;
+  --card-solid: #000000 !important;
+  --pill-bg: #0a0a0a !important;
+  --border: rgba(255, 255, 255, 0.16) !important;
+  --border-hi: rgba(226, 190, 103, 0.45) !important;
+  --text: #e5e7eb !important;
+  --muted: #9ca3af !important;
+  background: #000000 !important;
+}
+body.amoled-battery-saver * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+body.amoled-battery-saver .ambient-bg-orbs,
+body.amoled-battery-saver .bg-orb,
+body.amoled-battery-saver #customBgWallpaperLayer {
+  display: none !important;
+}
+body.amoled-battery-saver .glass,
+body.amoled-battery-saver .jumbotron {
+  background: #000000 !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+/* ==========================================================================
+   V24 CLEAN RESPONSIVE SCORING LAYOUT (MOBILE SINGLE-COL + DESKTOP 2-COL)
+   ========================================================================== */
+.jumbo-hdr-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jumbo-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.jumbo-hdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+.jumbo-hdr-actions .flagship-jumbo-pill {
+  padding: 5px 8px !important;
+  font-size: 7.5px !important;
+  white-space: nowrap;
+}
+.match-layout-grid {
+  display: block;
+  width: 100%;
+}
+.match-col-main,
+.match-col-side {
+  min-width: 0;
+  width: 100%;
+}
+.desktop-wide-scorecard {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  body.wide-match-mode .app {
+    max-width: 1080px !important;
+  }
+  #matchPage.page.active .match-layout-grid {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 16px;
+    align-items: start;
+  }
+  #matchPage.page.active .match-col-side {
+    position: sticky;
+    top: 14px;
+  }
+  #matchPage.page.active .desktop-wide-scorecard {
+    display: block !important;
+  }
+}
+
+.drs-live-verdict-strip {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.20), rgba(10, 14, 24, 0.90));
+  border: 1px solid rgba(52, 211, 153, 0.50);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+.drs-live-verdict-strip.is-out {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.28), rgba(10, 14, 24, 0.92));
+  border-color: rgba(244, 63, 94, 0.65);
+}
+.drs-live-verdict-strip.is-umpires {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(10, 14, 24, 0.92));
+  border-color: rgba(251, 191, 36, 0.65);
+}
+
+.season-hof-card {
+  grid-column: 1 / -1;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(226, 190, 103, 0.11), rgba(10, 13, 24, 0.90));
+  border: 1px solid var(--border-hi);
+  margin-bottom: 4px;
+}
+body.theme-pearl .season-hof-card {
+  background: rgba(241, 245, 252, 0.96);
+}
+
+/* ==========================================================================
+   V23 HAWK-EYE AI CAMERA LBW & BOWLING SPEED RADAR ENGINE
+   ========================================================================== */
+.drs-fullscreen-modal {
+  padding: 8px !important;
+  align-items: flex-start !important;
+  overflow-y: auto !important;
+}
+.drs-modal-shell {
+  width: min(96vw, 480px) !important;
+  max-width: 480px !important;
+  padding: 12px !important;
+  border: 1.5px solid var(--border-hi) !important;
+  background: linear-gradient(165deg, rgba(11, 14, 24, 0.98), rgba(5, 6, 11, 0.99)) !important;
+  margin: 4px auto 24px !important;
+}
+.drs-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.drs-mini-btn {
+  padding: 5px 8px !important;
+  font-size: 8px !important;
+  border-radius: 9px !important;
+}
+.drs-viewport-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #030408;
+  border: 1.5px solid rgba(226, 190, 103, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  touch-action: none;
+}
+.drs-live-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.drs-speed-hud {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(5, 8, 16, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 190, 103, 0.55);
+  text-align: right;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+.drs-speed-label {
+  font-size: 6.5px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--gold);
+}
+.drs-speed-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.drs-speed-sub {
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--cyan);
+}
+.drs-track-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(5, 8, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+.drs-track-badge.armed {
+  border-color: #f43f5e;
+  color: #fda4af;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+}
+.drs-track-badge.review {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.drs-cam-fallback {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 13, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+}
+.drs-actions-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 7px;
+  margin-top: 9px;
+}
+.drs-calib-panel {
+  margin-top: 9px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+.drs-pitch-row {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+.drs-ft-chip {
+  padding: 4px 7px !important;
+  font-size: 8px !important;
+  border-radius: 8px !important;
+}
+.drs-sliders-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.drs-slider-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 7.5px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.drs-slider-lbl b { color: var(--gold); }
+.drs-sliders-grid input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+  margin: 3px 0 0;
+}
+
+.drs-review-panel {
+  margin-top: 9px;
+}
+.drs-decision-banner {
+  text-align: center;
+  padding: 10px;
+  border-radius: 14px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #059669, #047857);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  margin-bottom: 8px;
+}
+.drs-decision-banner.is-out {
+  background: linear-gradient(135deg, #e11d48, #9f1239);
+  box-shadow: 0 0 24px rgba(225, 29, 72, 0.45);
+}
+.drs-decision-banner.is-umpires {
+  background: linear-gradient(135deg, #d97706, #92400e);
+}
+.drs-3panel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.drs-verdict-cell {
+  padding: 7px 5px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.drs-vc-lbl {
+  font-size: 7px;
+  font-weight: 900;
+  color: var(--muted);
+  letter-spacing: 0.7px;
+}
+.drs-vc-val {
+  font-size: 9.5px;
+  font-weight: 900;
+  margin-top: 3px;
+  color: #ffffff;
+}
+.drs-scrubber-box {
+  padding: 9px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.drs-pin-btn {
+  padding: 5px 4px !important;
+  font-size: 7.5px !important;
+  border-radius: 9px !important;
+}
+.drs-pin-btn.active {
+  border-color: var(--gold) !important;
+  background: rgba(226, 190, 103, 0.20) !important;
+  color: var(--gold) !important;
+}
+.drs-apply-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
