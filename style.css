@@ -4229,9 +4229,9 @@ button, .btn, input, select, .nav-item, .adv-pick-card, .player-row {
 }
 .drs-view-toggle-wrap {
   position: absolute;
-  top: calc(134px + env(safe-area-inset-top, 0px));
+  top: calc(164px + env(safe-area-inset-top, 0px));
   right: 11px;
-  z-index: 12;
+  z-index: 26;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -4334,3 +4334,20 @@ button, .btn, input, select, .nav-item, .adv-pick-card, .player-row {
 .drs-pin-btn { padding: 4px 3px !important; font-size: 7px !important; border-radius: 8px !important; }
 .drs-pin-btn.active { border-color: var(--gold) !important; background: rgba(226, 190, 103, 0.24) !important; color: var(--gold) !important; }
 .drs-apply-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+/* No-Ball Tracked Empty Notice in DRS Review */
+.drs-noball-notice {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  width: min(82vw, 270px);
+  padding: 13px 15px;
+  border-radius: 16px;
+  text-align: center;
+  background: rgba(6, 10, 22, 0.88);
+  border: 1.5px solid rgba(226, 190, 103, 0.45);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}

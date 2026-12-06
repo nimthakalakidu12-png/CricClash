@@ -6322,7 +6322,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v26.1';
+var APP_BUILD_VERSION = 'v26.2';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -8981,6 +8981,15 @@ function clearDrsRevealTimers() {
 
 function setDrsRenderView(viewMode) {
     drsRenderView = (viewMode === 'camera') ? 'camera' : '3d';
+    if (drsRenderView === 'camera') {
+        clearDrsRevealTimers();
+        var bigScr = document.getElementById('drsBigScreenDecision');
+        var iccStack = document.getElementById('drsIccTvStack');
+        if (bigScr) bigScr.style.display = 'none';
+    var nbNot = document.getElementById('drsNoBallNotice');
+    if (nbNot) nbNot.style.display = 'none';
+        if (iccStack) iccStack.style.display = 'none';
+    }
     var bCam = document.getElementById('drsViewBtn_cam');
     var b3d = document.getElementById('drsViewBtn_3d');
     if (bCam) bCam.classList.toggle('active', drsRenderView === 'camera');
@@ -9401,7 +9410,7 @@ function detectMovingBallInOffscreen(oCtx, oW, oH) {
             var diff = Math.abs(luma - refLuma);
             var frameDiff = drsPrevFrameLuma ? Math.abs(luma - drsPrevFrameLuma[p]) : diff;
 
-            if (diff > 25 && frameDiff > 15) {
+            if (diff > 28 && frameDiff > 18) {
                 var colorWeight = 1;
                 if (colPref === 'custom' && cust) {
                     var cDist = Math.abs(r - cust.r) + Math.abs(g - cust.g) + Math.abs(b - cust.b);
@@ -9423,7 +9432,7 @@ function detectMovingBallInOffscreen(oCtx, oW, oH) {
     }
     drsPrevFrameLuma = curLuma;
 
-    if (count >= 3 && count <= 420 && sumW > 0) {
+    if (count >= 4 && count <= 360 && sumW > 0) {
         return { nx: (sumX / sumW) / oW, ny: (sumY / sumW) / oH, ts: performance.now(), strength: count };
     }
     return null;
@@ -9517,7 +9526,6 @@ function computeAdvancedHawkEyePhysics(rel, bnc, imp, allPts, snickoPeak) {
 /* --- ULTRA-SMOOTH 60 FPS VECTOR OVERLAY LOOP (ZERO CAMERA COPY LAG!) --- */
 function drsLoopTick() {
     if (!drsStream || drsMode === 'review') return;
-    syncDrsCanvasResolution();
     var canvas = document.getElementById('drsLiveCanvas');
     var video = document.getElementById('drsVideoEl');
     if (canvas) {
@@ -9550,6 +9558,11 @@ function drsLoopTick() {
                     if (drsTrackedPoints.length > 36) drsTrackedPoints.shift();
                     drsLastTrackMotionTs = nowTs;
                 } else if (drsTrackedPoints.length >= 4 && (nowTs - drsLastTrackMotionTs) > 320) {
+                    var firstPt = drsTrackedPoints[0], lastPt = drsTrackedPoints[drsTrackedPoints.length - 1];
+                    var travelDist = Math.hypot(lastPt.nx - firstPt.nx, lastPt.ny - firstPt.ny);
+                    if (travelDist < 0.14) {
+                        drsTrackedPoints = [];
+                    } else {
                     var sm = smoothTrackedPoints(drsTrackedPoints);
                     var peakAudio = drsRingBuffer.slice(-16).reduce(function(mx, f) { return Math.max(mx, f.audio || 0); }, 0);
                     var liveRes = computeAdvancedHawkEyePhysics(sm[0], sm[Math.floor(sm.length / 2)], sm[sm.length - 1], sm, peakAudio);
@@ -9573,6 +9586,7 @@ function drsLoopTick() {
                     var autoFreeze = !!(document.getElementById('drsAutoFreezeCb') && document.getElementById('drsAutoFreezeCb').checked);
                     drsTrackedPoints = [];
                     if (autoFreeze) { captureAndAnalyzeDrsBall(); return; }
+                    }
                 }
             }
         }
@@ -9780,8 +9794,10 @@ function replayInternationalDrsSequence() {
     var startTs = performance.now();
     drs3dAnimProgress = 0;
     function step3D(now) {
-        drs3dAnimProgress = Math.min(1, (now - startTs) / 1150);
-        renderDrsReviewFrame();
+        if (drsRenderView !== '3d' || drsMode !== 'review') return;
+        drs3dAnimProgress = Math.min(1, (now - startTs) / 1100);
+        var c3 = document.getElementById('drsLiveCanvas');
+        if (c3) renderVirtual3DHawkEyeCanvas(c3.getContext('2d'), c3.width, c3.height, drsAnalysisResult, drs3dAnimProgress);
         if (drs3dAnimProgress < 1) {
             drs3dAnimRaf = requestAnimationFrame(step3D);
         }
@@ -9854,26 +9870,41 @@ function captureAndAnalyzeDrsBall() {
         if (fr.det) detPts.push({ nx: fr.det.nx, ny: fr.det.ny, ts: fr.ts, frameIdx: idx });
     });
 
-    var isBowlerEnd = (drsCalib.perspective !== 'batter');
-    var relPt, bncPt, impPt;
-    if (detPts.length >= 3) {
-        var sm = smoothTrackedPoints(detPts);
-        relPt = sm[0]; impPt = sm[sm.length - 1]; bncPt = sm[Math.floor(sm.length / 2)];
-    } else {
-        var fLast = Math.max(0, drsReviewFrames.length - 1);
-        var fMid = Math.floor(fLast * 0.55);
-        relPt = { nx: drsCalib.xPct + 0.02, ny: isBowlerEnd ? 0.78 : 0.20, ts: drsReviewFrames[0] ? drsReviewFrames[0].ts : 0, frameIdx: 0 };
-        bncPt = { nx: drsCalib.xPct + 0.01, ny: isBowlerEnd ? Math.min(0.72, drsCalib.yPct + drsCalib.hPct * 1.1) : Math.min(0.84, drsCalib.yPct + drsCalib.hPct * 0.25), ts: drsReviewFrames[fMid] ? drsReviewFrames[fMid].ts : 240, frameIdx: fMid };
-        impPt = { nx: drsCalib.xPct, ny: drsCalib.yPct, ts: drsReviewFrames[fLast] ? drsReviewFrames[fLast].ts : 460, frameIdx: fLast };
-    }
-
-    var peakAudio = drsReviewFrames.reduce(function(mx, fr) { return Math.max(mx, fr.audio || 0); }, 0);
-    drsAnalysisResult = computeAdvancedHawkEyePhysics(relPt, bncPt, impPt, detPts, peakAudio);
-    recordFastestBallIfHigher(drsAnalysisResult.speedKmh, drsAnalysisResult.speedMph);
-
     drsReviewIdx = Math.max(0, drsReviewFrames.length - 1);
     var slider = document.getElementById('drsFrameSlider');
     if (slider) { slider.max = Math.max(0, drsReviewFrames.length - 1); slider.value = drsReviewIdx; }
+    if (document.getElementById('drsMatchApplyRow')) document.getElementById('drsMatchApplyRow').style.display = matchActive ? 'grid' : 'none';
+
+    var hasRealTravel = false;
+    if (detPts.length >= 4) {
+        var dSpan = Math.hypot(detPts[detPts.length - 1].nx - detPts[0].nx, detPts[detPts.length - 1].ny - detPts[0].ny);
+        if (dSpan >= 0.14) hasRealTravel = true;
+    }
+
+    var nbNotice = document.getElementById('drsNoBallNotice');
+    if (!hasRealTravel) {
+        // NO FAKE GHOST BALL! Wait for a real delivery or manual pin placement on CAM
+        drsAnalysisResult = null;
+        clearDrsRevealTimers();
+        if (document.getElementById('drsIccTvStack')) document.getElementById('drsIccTvStack').style.display = 'none';
+        if (document.getElementById('drsBigScreenDecision')) document.getElementById('drsBigScreenDecision').style.display = 'none';
+        if (document.getElementById('drsSpeedHud')) document.getElementById('drsSpeedHud').style.display = 'none';
+        if (nbNotice) nbNotice.style.display = 'block';
+        var badge0 = document.getElementById('drsTrackBadge');
+        if (badge0) { badge0.textContent = '● NO BALL TRACKED'; badge0.className = 'drs-track-badge'; }
+        var sub0 = document.getElementById('drsStatusSub');
+        if (sub0) sub0.textContent = 'Bowl a ball in LIVE tab, or tap 📷 CAM to pin manually';
+        setDrsRenderView('3d');
+        renderReviewSnickoWaveform();
+        return;
+    }
+
+    if (nbNotice) nbNotice.style.display = 'none';
+    var sm = smoothTrackedPoints(detPts);
+    var relPt = sm[0], impPt = sm[sm.length - 1], bncPt = sm[Math.floor(sm.length / 2)];
+    var peakAudio = drsReviewFrames.reduce(function(mx, fr) { return Math.max(mx, fr.audio || 0); }, 0);
+    drsAnalysisResult = computeAdvancedHawkEyePhysics(relPt, bncPt, impPt, detPts, peakAudio);
+    recordFastestBallIfHigher(drsAnalysisResult.speedKmh, drsAnalysisResult.speedMph);
 
     var hud = document.getElementById('drsSpeedHud');
     if (hud) hud.style.display = 'flex';
@@ -9883,8 +9914,7 @@ function captureAndAnalyzeDrsBall() {
     var badge = document.getElementById('drsTrackBadge');
     if (badge) { badge.textContent = '● DRS TV REVIEW'; badge.className = 'drs-track-badge review'; }
     var sub = document.getElementById('drsStatusSub');
-    if (sub) sub.textContent = 'Official Ball-Tracking Sequence • Tap CAM to refine pins';
-    if (document.getElementById('drsMatchApplyRow')) document.getElementById('drsMatchApplyRow').style.display = matchActive ? 'grid' : 'none';
+    if (sub) sub.textContent = 'Ball Tracked! Switch to 📷 CAM anytime to scrub or refine pins';
 
     renderReviewSnickoWaveform();
     replayInternationalDrsSequence();
@@ -9933,13 +9963,11 @@ function renderReviewSnickoWaveform() {
 }
 
 function renderDrsReviewFrame() {
-    syncDrsCanvasResolution();
     var canvas = document.getElementById('drsLiveCanvas');
     if (!canvas) return;
     var ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     var cntEl = document.getElementById('drsFrameCounter');
     if (cntEl) cntEl.textContent = 'FRAME ' + (drsReviewIdx + 1) + ' / ' + Math.max(1, drsReviewFrames.length);
-    renderReviewSnickoWaveform();
 
     if (drsRenderView === '3d') {
         renderVirtual3DHawkEyeCanvas(ctx, W, H, drsAnalysisResult, drs3dAnimProgress);
@@ -9950,11 +9978,10 @@ function renderDrsReviewFrame() {
     ctx.clearRect(0, 0, W, H);
     if (fr && fr.frameCanvas) {
         ctx.drawImage(fr.frameCanvas, 0, 0, W, H);
-    } else {
-        ctx.fillStyle = '#070a12'; ctx.fillRect(0, 0, W, H);
     }
+    // If no captured frame exists, native live <video> stays visible underneath transparent canvas!
     drawCustomStumpAndPitchOverlay(ctx, W, H);
-    drawHawkEyeTrajectoryLines(ctx, W, H, drsAnalysisResult);
+    if (drsAnalysisResult) drawHawkEyeTrajectoryLines(ctx, W, H, drsAnalysisResult);
 }
 
 function scrubDrsReviewFrame(val) {
@@ -9998,6 +10025,7 @@ function setDrsManualPinMode(pinType) {
     if (drsRenderView === '3d') setDrsRenderView('camera');
     var bigScr = document.getElementById('drsBigScreenDecision');
     if (bigScr) bigScr.style.display = 'none';
+    var nbN = document.getElementById('drsNoBallNotice'); if (nbN) nbN.style.display = 'none';
     drsManualPinMode = (drsManualPinMode === pinType) ? '' : pinType;
     updateDrsPinButtonsUI();
     if (drsManualPinMode) showToast('👆 Tap on camera frame to pin ' + drsManualPinMode.toUpperCase());
@@ -10011,9 +10039,20 @@ function updateDrsPinButtonsUI() {
 }
 
 function applyManualDrsPin(pinType, nx, ny) {
-    if (!drsAnalysisResult) return;
     var curFr = drsReviewFrames[drsReviewIdx];
-    drsAnalysisResult[pinType] = { nx: nx, ny: ny, ts: curFr ? curFr.ts : performance.now(), frameIdx: drsReviewIdx };
+    var ts = curFr ? curFr.ts : performance.now();
+    if (!drsAnalysisResult) {
+        var isBwl = (drsCalib.perspective !== 'batter');
+        drsAnalysisResult = {
+            release: { nx: drsCalib.xPct, ny: isBwl ? 0.78 : 0.20, ts: ts - 360, frameIdx: 0 },
+            bounce: { nx: drsCalib.xPct, ny: isBwl ? Math.min(0.70, drsCalib.yPct + drsCalib.hPct) : Math.min(0.80, drsCalib.yPct + 0.12), ts: ts - 160, frameIdx: Math.floor(drsReviewIdx / 2) },
+            impact: { nx: drsCalib.xPct, ny: drsCalib.yPct, ts: ts, frameIdx: drsReviewIdx },
+            points: [], snickoPeak: 0
+        };
+    }
+    var nbNotice = document.getElementById('drsNoBallNotice');
+    if (nbNotice) nbNotice.style.display = 'none';
+    drsAnalysisResult[pinType] = { nx: nx, ny: ny, ts: ts, frameIdx: drsReviewIdx };
     drsManualPinMode = '';
     updateDrsPinButtonsUI();
     recomputeDrsPhysicsFromPins();
@@ -10049,6 +10088,8 @@ function applyDrsVerdictToMatch(verdict) {
         showToast('✋ DRS DECISION: NOT OUT' + spdTxt);
     }
 }
+
+window.addEventListener('resize', function() { if (drsStream) syncDrsCanvasResolution(); });
 
 window.addEventListener('DOMContentLoaded', function() {
     loadPersistentData();

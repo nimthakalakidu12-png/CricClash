@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=26.1">
+<link rel="stylesheet" href="style.css?v=26.2">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -776,7 +776,7 @@
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
     <div class="settings-item" style="cursor:pointer" onclick="toggleAmoledBatterySaver()"><div><div style="font-weight:800;font-size:12px">🔋 AMOLED Ultra-Minimal Battery Saver</div><div style="font-size:9px;color:var(--muted)">Pure black, zero blur/glow • Auto-enables ≤ 15% battery</div></div><span id="amoledSettingsBadge" class="badge dark" style="font-size:8px">OFF</span></div>
     <div class="settings-item" style="cursor:pointer" onclick="openSeasonArchiveModal()"><div><div style="font-weight:800;font-size:12px">🏛️ Season / Monthly Career Archive &amp; Reset</div><div style="font-size:9px;color:var(--gold)">Archive Season Champions &amp; start a fresh season</div></div><div style="font-size:16px">→</div></div>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v26.1</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v26.2</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -1341,6 +1341,13 @@
         </div>
       </div>
 
+      <!-- Empty Review Notice (Shown when no real ball was bowled/tracked yet) -->
+      <div id="drsNoBallNotice" class="drs-noball-notice" style="display:none">
+        <div style="font-size:20px;margin-bottom:3px">🏏</div>
+        <div style="font-size:11px;font-weight:900;color:#fde68a;letter-spacing:0.6px">NO BALL TRACKED YET</div>
+        <div style="font-size:8.5px;color:#cbd5e1;margin-top:3px;line-height:1.35">Bowl a ball in <b>3. LIVE</b> tab to auto-track, or switch to <b>📷 CAM</b> to manually pin Release / Bounce / Impact.</div>
+      </div>
+
       <!-- Floating Stadium Big-Screen Decision Card -->
       <div id="drsBigScreenDecision" class="drs-big-screen-card" style="display:none">
         <div class="drs-bs-kicker">THIRD UMPIRE DECISION</div>
@@ -1538,6 +1545,6 @@
 
 <div id="toastContainer"></div>
 
-<script src="script.js?v=26.1"></script>
+<script src="script.js?v=26.2"></script>
 </body>
 </html>
