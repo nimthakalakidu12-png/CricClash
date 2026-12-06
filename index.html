@@ -20,7 +20,7 @@
 
 <title>CRIC CLASH</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Space+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=26.2">
+<link rel="stylesheet" href="style.css?v=26.3">
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -104,10 +104,6 @@
         <button id="pwaInstallBtn" class="btn gold flagship-chip-btn" style="display:none" onclick="installPWA()">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>APP</span>
-        </button>
-        <button class="btn light flagship-chip-btn" style="border-color:var(--border-hi);color:var(--gold)" onclick="openHawkEyeDrsModal()" title="Camera Hawk-Eye LBW &amp; Speed Radar">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span>DRS</span>
         </button>
         <button class="btn light flagship-chip-btn" onclick="cycleAppTheme()">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18V3z" fill="currentColor" opacity="0.3"/></svg>
@@ -383,7 +379,6 @@
       </div>
       <div class="jumbo-hdr-actions">
         <button id="voiceScoreBtn" class="btn light flagship-jumbo-pill" onclick="toggleVoiceScoring()">VOICE</button>
-        <button class="btn light flagship-jumbo-pill" style="color:var(--gold) !important;border-color:var(--border-hi) !important" onclick="openHawkEyeDrsModal()" title="Hawk-Eye Live DRS &amp; Speed Radar">🎥 DRS</button>
         <button id="amoledQuickBtn" class="btn light flagship-jumbo-pill" onclick="toggleAmoledBatterySaver()" title="AMOLED Battery Saver">🔋</button>
         <button class="btn light flagship-jumbo-pill" onclick="openSpectatorHub()">QR</button>
       </div>
@@ -776,7 +771,7 @@
     <a href="privacy.html" target="_blank" rel="noopener" class="settings-item" style="text-decoration:none;color:inherit"><div><div style="font-weight:800;font-size:12px">🛡️ Privacy Policy &amp; Data Safety</div><div style="font-size:9px;color:var(--muted)">How your data &amp; cloud backups are handled</div></div><div style="font-size:16px">↗</div></a>
     <div class="settings-item" style="cursor:pointer" onclick="toggleAmoledBatterySaver()"><div><div style="font-weight:800;font-size:12px">🔋 AMOLED Ultra-Minimal Battery Saver</div><div style="font-size:9px;color:var(--muted)">Pure black, zero blur/glow • Auto-enables ≤ 15% battery</div></div><span id="amoledSettingsBadge" class="badge dark" style="font-size:8px">OFF</span></div>
     <div class="settings-item" style="cursor:pointer" onclick="openSeasonArchiveModal()"><div><div style="font-weight:800;font-size:12px">🏛️ Season / Monthly Career Archive &amp; Reset</div><div style="font-size:9px;color:var(--gold)">Archive Season Champions &amp; start a fresh season</div></div><div style="font-size:16px">→</div></div>
-    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v26.2</span></div>
+    <div class="settings-item" style="cursor:pointer" onclick="checkForAppUpdateManual()"><div><div style="font-weight:800;font-size:12px">🔄 Check &amp; Apply App Update</div><div style="font-size:9px;color:var(--emerald)">Auto-Update Active • Local data stays 100% safe</div></div><span class="badge gold" id="appVersionBadge" style="font-size:8px">v26.3</span></div>
   </div>
 
   <!-- GOOGLE AUTH & CLOUD BACKUP CENTER (+ DELETE CLOUD DATA BUTTON) -->
@@ -1262,289 +1257,8 @@
   </div>
 </div>
 
-<!-- =========================================================================
-     HAWK-EYE INTERNATIONAL DRS STUDIO — FULL-SCREEN 60FPS CAMERA (v26.0)
-     ========================================================================= -->
-<div id="hawkEyeDrsModal" class="modal drs-fullscreen-modal" style="z-index:26500">
-  <div class="drs-fs-root" onclick="event.stopPropagation()">
-
-    <!-- FULL-SCREEN HARDWARE-ACCELERATED CAMERA + TRANSPARENT VECTOR OVERLAY -->
-    <div id="drsViewportWrap" class="drs-fs-viewport">
-      <video id="drsVideoEl" class="drs-fs-video" playsinline autoplay muted></video>
-      <canvas id="drsLiveCanvas" class="drs-fs-canvas"></canvas>
-
-      <!-- Floating Top Broadcast Header -->
-      <div class="drs-fs-top-hud">
-        <div class="drs-studio-hdr">
-          <div style="display:flex;align-items:center;gap:7px;min-width:0">
-            <button type="button" class="btn light drs-mini-btn" style="padding:5px 9px !important;font-size:11px !important" onclick="closeHawkEyeDrsModal()" title="Back to App">←</button>
-            <div style="min-width:0">
-            <div style="display:flex;align-items:center;gap:6px">
-              <span class="drs-live-pulse"></span>
-              <span class="flagship-eyebrow" style="color:var(--gold);letter-spacing:1.4px;margin:0;font-size:8.5px">INTERNATIONAL DRS</span>
-              <span id="drsReviewQuotaPill" class="drs-quota-pill">REV 2/2</span>
-            </div>
-            <div id="drsStatusSub" style="font-size:8.5px;color:#e2e8f0;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Bowler's End • Drag Chair/Stump box</div>
-            </div>
-          </div>
-          <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
-            <button type="button" id="drsEnhanceBtn" class="btn light drs-mini-btn active" onclick="cycleDrsCameraEnhance()" title="Camera Enhancer">✨ STD</button>
-            <button type="button" class="btn light drs-mini-btn" onclick="switchDrsCameraFacing()" title="Flip Camera">🔄</button>
-            <button type="button" class="btn red drs-mini-btn" onclick="closeHawkEyeDrsModal()">✕</button>
-          </div>
-        </div>
-
-        <!-- Compact 4-Step Studio Tabs -->
-        <div class="drs-studio-tabs">
-          <button type="button" id="drsTabBtn_setup" class="drs-step-tab active" onclick="setDrsStudioTab('setup')"><span>1</span>SETUP</button>
-          <button type="button" id="drsTabBtn_ai" class="drs-step-tab" onclick="setDrsStudioTab('ai')"><span>2</span>AI</button>
-          <button type="button" id="drsTabBtn_live" class="drs-step-tab" onclick="setDrsStudioTab('live')"><span>3</span>LIVE</button>
-          <button type="button" id="drsTabBtn_review" class="drs-step-tab" onclick="setDrsStudioTab('review')"><span>4</span>DRS TV</button>
-        </div>
-      </div>
-
-      <!-- Floating Status & Speed Radar HUD -->
-      <div id="drsTrackBadge" class="drs-track-badge">● SETUP</div>
-
-      <div id="drsSpeedHud" class="drs-speed-hud" style="display:none">
-        <span class="drs-speed-label">SPEED RADAR</span>
-        <span id="drsSpeedVal" class="drs-speed-num">-- km/h</span>
-        <span id="drsSpeedMph" class="drs-speed-sub">-- mph</span>
-      </div>
-
-      <!-- Floating Digital Zoom Bar (Right Edge, 1x - 3x) -->
-      <div id="drsZoomRail" class="drs-zoom-rail">
-        <button type="button" id="drsZoomBtn_1" class="drs-zoom-pill active" onclick="setDrsZoom(1)">1x</button>
-        <button type="button" id="drsZoomBtn_15" class="drs-zoom-pill" onclick="setDrsZoom(1.5)">1.5x</button>
-        <button type="button" id="drsZoomBtn_2" class="drs-zoom-pill" onclick="setDrsZoom(2)">2x</button>
-        <button type="button" id="drsZoomBtn_3" class="drs-zoom-pill" onclick="setDrsZoom(3)">3x</button>
-      </div>
-
-      <!-- Floating ICC International TV Verdict Stack (Shown during 3D Review!) -->
-      <div id="drsIccTvStack" class="drs-icc-tv-stack" style="display:none">
-        <div class="drs-icc-brand">HAWK-EYE • BALL TRACKING</div>
-        <div id="drsIccRow_pitch" class="drs-icc-row">
-          <span class="drs-icc-k">PITCHING</span>
-          <span id="drsIccV_pitch" class="drs-icc-v">IN LINE</span>
-        </div>
-        <div id="drsIccRow_impact" class="drs-icc-row">
-          <span class="drs-icc-k">IMPACT</span>
-          <span id="drsIccV_impact" class="drs-icc-v">IN LINE</span>
-        </div>
-        <div id="drsIccRow_wickets" class="drs-icc-row">
-          <span class="drs-icc-k">WICKETS</span>
-          <span id="drsIccV_wickets" class="drs-icc-v">HITTING</span>
-        </div>
-        <div id="drsIccRow_edge" class="drs-icc-row">
-          <span class="drs-icc-k">ULTRA-EDGE</span>
-          <span id="drsIccV_edge" class="drs-icc-v">FLAT</span>
-        </div>
-      </div>
-
-      <!-- Empty Review Notice (Shown when no real ball was bowled/tracked yet) -->
-      <div id="drsNoBallNotice" class="drs-noball-notice" style="display:none">
-        <div style="font-size:20px;margin-bottom:3px">🏏</div>
-        <div style="font-size:11px;font-weight:900;color:#fde68a;letter-spacing:0.6px">NO BALL TRACKED YET</div>
-        <div style="font-size:8.5px;color:#cbd5e1;margin-top:3px;line-height:1.35">Bowl a ball in <b>3. LIVE</b> tab to auto-track, or switch to <b>📷 CAM</b> to manually pin Release / Bounce / Impact.</div>
-      </div>
-
-      <!-- Floating Stadium Big-Screen Decision Card -->
-      <div id="drsBigScreenDecision" class="drs-big-screen-card" style="display:none">
-        <div class="drs-bs-kicker">THIRD UMPIRE DECISION</div>
-        <div id="drsBigScreenText" class="drs-bs-verdict">OUT</div>
-        <div id="drsBigScreenSub" class="drs-bs-sub">124.2 km/h • GOOD LENGTH</div>
-      </div>
-
-      <!-- Floating UltraEdge Mini Waveform -->
-      <div id="drsMiniSnickoHud" class="drs-mini-snicko" style="display:none">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
-          <span style="font-size:6.5px;font-weight:900;color:var(--gold);letter-spacing:0.8px">ULTRA-EDGE</span>
-          <span id="drsMiniSnickoTag" style="font-size:6.5px;font-weight:900;color:var(--emerald)">FLAT</span>
-        </div>
-        <canvas id="drsMiniSnickoCanvas" width="124" height="24" style="width:100%;height:22px;display:block"></canvas>
-      </div>
-
-      <!-- Floating 3D / CAM Toggle Pill (In Review Mode) -->
-      <div id="drsViewToggleWrap" class="drs-view-toggle-wrap" style="display:none">
-        <button type="button" id="drsViewBtn_3d" class="drs-vtoggle-btn active" onclick="setDrsRenderView('3d')">🏟️ 3D TV</button>
-        <button type="button" id="drsViewBtn_cam" class="drs-vtoggle-btn" onclick="setDrsRenderView('camera')">📷 CAM</button>
-        <button type="button" class="drs-vtoggle-btn" onclick="replayInternationalDrsSequence()" title="Replay TV Animation">▶ REPLAY</button>
-      </div>
-
-      <!-- Camera Permission / Error Fallback -->
-      <div id="drsCamFallback" class="drs-cam-fallback" style="display:none">
-        <div style="font-size:32px">📷</div>
-        <div id="drsCamFallbackMsg" style="font-size:11px;font-weight:800;color:#fff;margin:6px 0 12px">Allow camera permission for Hawk-Eye DRS</div>
-        <div style="display:flex;gap:8px;align-items:center;justify-content:center">
-          <button type="button" class="btn gold" style="padding:9px 16px;font-size:10px" onclick="startDrsCameraStream()">📷 ENABLE CAMERA</button>
-          <button type="button" class="btn light" style="padding:9px 16px;font-size:10px" onclick="closeHawkEyeDrsModal()">← BACK</button>
-        </div>
-      </div>
-
-      <!-- COLLAPSIBLE BOTTOM TRANSLUCENT DRAWER -->
-      <div id="drsBottomDrawer" class="drs-bottom-drawer">
-        <button type="button" class="drs-drawer-handle-btn" onclick="toggleDrsDrawerCollapse()">
-          <span class="drs-drawer-pill-bar"></span>
-          <span id="drsDrawerToggleLbl">HIDE CONTROLS ⌄</span>
-        </button>
-
-        <div id="drsDrawerContent" class="drs-drawer-content">
-          <!-- TAB 1: SETUP -->
-          <div id="drsPane_setup" class="drs-studio-pane">
-            <div class="drs-card-row">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-                <span class="flagship-eyebrow" style="margin:0">CAMERA ANGLE &amp; PRESET</span>
-                <div style="display:flex;gap:4px">
-                  <button type="button" class="btn light drs-tiny-btn" style="color:var(--emerald)" onclick="saveDrsCalibrationPreset()">💾 SAVE</button>
-                  <button type="button" class="btn light drs-tiny-btn" onclick="resetDrsCalibrationPreset()">↺ RESET</button>
-                </div>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-                <button type="button" id="drsPosBtn_bowler" class="btn light drs-seg-btn active" onclick="setDrsCameraPerspective('bowler')">🎥 BOWLER'S END</button>
-                <button type="button" id="drsPosBtn_batter" class="btn light drs-seg-btn" onclick="setDrsCameraPerspective('batter')">🏏 BEHIND BATTER</button>
-              </div>
-            </div>
-
-            <div class="drs-card-row">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                <span class="flagship-eyebrow" style="margin:0">PITCH LENGTH (FEET)</span>
-                <span id="drsPitchMetersLbl" style="font-size:8px;font-weight:800;color:var(--cyan)">9.1 m</span>
-              </div>
-              <div style="display:flex;gap:4px;align-items:center">
-                <input type="number" id="drsPitchFeetInput" value="30" min="8" max="80" step="1" style="width:58px;padding:5px 6px;font-size:11px;font-weight:900;margin:0" oninput="updateDrsPitchFeet(this.value)">
-                <span style="font-size:8px;font-weight:900;color:var(--muted)">FT</span>
-                <button type="button" class="btn light drs-ft-chip" onclick="setDrsPitchFeetQuick(20)">20ft</button>
-                <button type="button" class="btn light drs-ft-chip" onclick="setDrsPitchFeetQuick(30)">30ft</button>
-                <button type="button" class="btn light drs-ft-chip" onclick="setDrsPitchFeetQuick(40)">40ft</button>
-                <button type="button" class="btn light drs-ft-chip" onclick="setDrsPitchFeetQuick(66)">66ft</button>
-              </div>
-            </div>
-
-            <div class="drs-card-row">
-              <div class="drs-sliders-grid-3">
-                <div>
-                  <div class="drs-slider-lbl"><span>WIDTH</span><b id="drsValW">18%</b></div>
-                  <input type="range" id="drsStumpW" min="6" max="55" value="18" oninput="updateDrsStumpSliders()">
-                </div>
-                <div>
-                  <div class="drs-slider-lbl"><span>HEIGHT</span><b id="drsValH">20%</b></div>
-                  <input type="range" id="drsStumpH" min="8" max="55" value="20" oninput="updateDrsStumpSliders()">
-                </div>
-                <div>
-                  <div class="drs-slider-lbl"><span>TILT</span><b id="drsValTilt">0°</b></div>
-                  <input type="range" id="drsStumpTilt" min="-25" max="25" value="0" oninput="updateDrsStumpSliders()">
-                </div>
-              </div>
-            </div>
-
-            <button type="button" class="btn gold uniform-btn" style="width:100%" onclick="setDrsStudioTab('live')">▶ GO LIVE TRACKING →</button>
-          </div>
-
-          <!-- TAB 2: AI & MIC -->
-          <div id="drsPane_ai" class="drs-studio-pane" style="display:none">
-            <div class="drs-card-row">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <div>
-                  <div class="flagship-eyebrow" style="margin:0">AUTO BACKGROUND LOCK</div>
-                  <div id="drsBgStatusTxt" style="font-size:8px;color:var(--muted);margin-top:2px">Isolates moving ball from chair &amp; yard</div>
-                </div>
-                <button type="button" id="drsLearnBgBtn" class="btn gold" style="padding:6px 10px;font-size:8.5px;flex-shrink:0" onclick="startDrsBackgroundCalibration()">🧠 LEARN BG</button>
-              </div>
-              <div id="drsBgProgWrap" class="drs-bg-prog-track" style="display:none"><div id="drsBgProgFill" class="drs-bg-prog-fill"></div></div>
-            </div>
-
-            <div class="drs-card-row">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-                <span class="flagship-eyebrow" style="margin:0">BALL COLOR SIGNATURE</span>
-                <span id="drsLockedSwatch" class="drs-color-swatch" style="display:none"></span>
-              </div>
-              <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:6px">
-                <button type="button" id="drsEyedropperBtn" class="btn light drs-seg-btn" onclick="toggleDrsBallEyedropper()">🎯 TAP BALL ON CAM</button>
-                <select id="drsBallColorSelect" style="padding:5px 7px;font-size:9px;margin:0" onchange="updateDrsBallColorProfile(this.value)">
-                  <option value="auto" selected>Auto Motion</option>
-                  <option value="neon">Neon / Tennis</option>
-                  <option value="red">Red Leather</option>
-                  <option value="white">White Ball</option>
-                  <option value="custom">Eyedropper</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="drs-card-row">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <div>
-                  <div class="flagship-eyebrow" style="margin:0">ULTRA-EDGE / SNICKO MIC</div>
-                  <div style="font-size:8px;color:var(--muted);margin-top:1px">1.5–5kHz bat-edge spike detection</div>
-                </div>
-                <button type="button" id="drsSnickoToggleBtn" class="btn light" style="padding:6px 10px;font-size:8.5px;flex-shrink:0" onclick="toggleDrsSnickoMic()">🎙️ MIC OFF</button>
-              </div>
-            </div>
-
-            <button type="button" class="btn gold uniform-btn" style="width:100%" onclick="setDrsStudioTab('live')">▶ LAUNCH LIVE RADAR →</button>
-          </div>
-
-          <!-- TAB 3: LIVE RADAR (ULTRA COMPACT SO FULL SCREEN IS CAMERA!) -->
-          <div id="drsPane_live" class="drs-studio-pane" style="display:none">
-            <div id="drsLiveVerdictStrip" class="drs-live-verdict-strip" style="display:none;margin-bottom:7px">
-              <span id="drsLiveVerdictText" style="font-weight:900;color:#fff">LIVE TRACKING...</span>
-              <span id="drsLiveVerdictDetail" style="font-size:8px;color:#fde68a;font-weight:800"></span>
-            </div>
-            <div class="drs-actions-grid">
-              <button type="button" id="drsArmBtn" class="btn gold uniform-btn" onclick="toggleDrsAutoTrack()">● LIVE TRACK: ON</button>
-              <button type="button" class="btn light uniform-btn" style="border-color:var(--border-hi);color:var(--gold)" onclick="captureAndAnalyzeDrsBall()">⚡ DRS TV REVIEW</button>
-            </div>
-            <div class="drs-live-meta-bar">
-              <label style="display:flex;align-items:center;gap:5px;font-size:8px;font-weight:800;color:var(--text);cursor:pointer">
-                <input type="checkbox" id="drsAutoFreezeCb" style="accent-color:var(--gold);margin:0">
-                <span>Auto-Review after ball</span>
-              </label>
-              <span id="drsFastestLivePill" style="font-size:8px;font-weight:900;color:var(--gold)">⚡ FASTEST: -- km/h</span>
-            </div>
-          </div>
-
-          <!-- TAB 4: INTERNATIONAL 3D DRS REVIEW CONTROLS -->
-          <div id="drsPane_review" class="drs-studio-pane" style="display:none">
-            <div class="drs-snicko-review-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-                <span style="font-size:7px;font-weight:900;color:var(--gold);letter-spacing:0.8px">ULTRA-EDGE TIMELINE</span>
-                <span id="drsSnickoVerdictPill" class="badge dark" style="font-size:7px;padding:1px 6px">MIC OFF</span>
-              </div>
-              <canvas id="drsReviewSnickoCanvas" width="420" height="36" style="width:100%;height:30px;display:block;border-radius:7px;background:rgba(0,0,0,0.45)"></canvas>
-            </div>
-
-            <div class="drs-scrubber-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-                <span style="font-size:7px;font-weight:900;color:var(--gold)">SLOW-MO &amp; PIN REFINE</span>
-                <span id="drsFrameCounter" style="font-size:7px;font-weight:900;color:var(--muted)">FRAME 0 / 0</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:5px">
-                <button type="button" class="btn light" style="padding:3px 7px;font-size:9px" onclick="stepDrsReviewFrame(-1)">◀</button>
-                <input type="range" id="drsFrameSlider" min="0" max="0" value="0" style="flex:1" oninput="scrubDrsReviewFrame(this.value)">
-                <button type="button" class="btn light" style="padding:3px 7px;font-size:9px" onclick="stepDrsReviewFrame(1)">▶</button>
-                <button type="button" id="drsPlaySloMoBtn" class="btn gold" style="padding:4px 8px;font-size:7.5px" onclick="toggleDrsSloMoPlayback()">▶ SLO-MO</button>
-              </div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:5px">
-                <button type="button" id="drsPinBtn_release" class="btn light drs-pin-btn" onclick="setDrsManualPinMode('release')">📍 RELEASE</button>
-                <button type="button" id="drsPinBtn_bounce" class="btn light drs-pin-btn" onclick="setDrsManualPinMode('bounce')">📍 BOUNCE</button>
-                <button type="button" id="drsPinBtn_impact" class="btn light drs-pin-btn" onclick="setDrsManualPinMode('impact')">📍 IMPACT</button>
-              </div>
-            </div>
-
-            <div id="drsMatchApplyRow" class="drs-apply-grid">
-              <button type="button" class="btn red uniform-btn" onclick="applyDrsVerdictToMatch('out')">☝️ OUT (LBW)</button>
-              <button type="button" class="btn light uniform-btn" style="border-color:var(--emerald);color:var(--emerald)" onclick="applyDrsVerdictToMatch('notout')">✋ NOT OUT</button>
-            </div>
-            <button type="button" class="btn gold uniform-btn" style="width:100%;margin-top:6px" onclick="resetDrsToLiveCamera()">🔄 NEXT BALL / LIVE CAMERA</button>
-          </div>
-        </div>
-      </div>
-
-    </div><!-- /.drs-fs-viewport -->
-  </div><!-- /.drs-fs-root -->
-</div>
-
 <div id="toastContainer"></div>
 
-<script src="script.js?v=26.2"></script>
+<script src="script.js?v=26.3"></script>
 </body>
 </html>
