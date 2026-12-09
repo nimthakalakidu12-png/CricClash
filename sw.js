@@ -1,12 +1,12 @@
 /* ==========================================================================
-   CRIC CLASH • AUTO-UPDATE SERVICE WORKER (NETWORK-FIRST APP SHELL • v26.3)
+   CRIC CLASH • AUTO-UPDATE SERVICE WORKER (NETWORK-FIRST APP SHELL • v28.6)
    - Always fetches latest index.html, style.css, script.js from network first
    - Bypasses stubborn HTTP disk cache (cache: 'no-store') when online
    - Automatically cleans all old caches on activate (never touches localStorage!)
    - Seamlessly serves cached files when offline at the cricket ground
    ========================================================================== */
 
-const SW_VERSION = 'v26.3';
+const SW_VERSION = 'v28.6';
 const CACHE_NAME = 'cric-clash-shell-' + SW_VERSION;
 
 const APP_SHELL_FILES = [

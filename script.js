@@ -1095,17 +1095,30 @@ document.addEventListener('visibilitychange', function() {
 });
 
 /* ================== UI NAVIGATION, SLIDE ANIMATIONS & THEMES ================== */
+var activeToastHideTimer = null;
+var activeToastRemoveTimer = null;
+
 function showToast(msg) {
     var container = document.getElementById('toastContainer');
     if (!container) return;
-    var t = document.createElement('div');
-    t.className = 'toast';
+    if (activeToastHideTimer) { clearTimeout(activeToastHideTimer); activeToastHideTimer = null; }
+    if (activeToastRemoveTimer) { clearTimeout(activeToastRemoveTimer); activeToastRemoveTimer = null; }
+    var t = container.querySelector('.toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.className = 'toast';
+        container.appendChild(t);
+    }
     t.textContent = msg;
-    container.appendChild(t);
-    setTimeout(function() {
+    t.style.opacity = '1';
+    t.style.transform = 'scale(1)';
+    activeToastHideTimer = setTimeout(function() {
         t.style.opacity = '0';
-        setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 300);
-    }, 2400);
+        t.style.transform = 'scale(0.95)';
+        activeToastRemoveTimer = setTimeout(function() {
+            if (t.parentNode) t.parentNode.removeChild(t);
+        }, 240);
+    }, 2100);
 }
 
 function triggerTabSlideAnim(el) {
@@ -1162,10 +1175,11 @@ function showPage(pageId) {
     }
 
     if (pageId === 'home') { refreshHomeUI(); triggerDeferredUpdateIfReady(); }
+    if (typeof renderIosLiveActivityStack === 'function') renderIosLiveActivityStack();
     if (pageId === 'profiles') renderProfiles();
     if (pageId === 'leader') renderLeader(currentTab);
     if (pageId === 'league') renderLeagues();
-    if (pageId === 'trophy') renderTrophiesTab(currentTrophyTab);
+    if (pageId === 'trophy') renderRecordsBookTab(activeRecordsBookTab);
 }
 
 /* ================== CUSTOM GALLERY WALLPAPER STUDIO (ZERO VFX) ================== */
@@ -1211,6 +1225,7 @@ function handleCustomWallpaperUpload(input) {
             try {
                 localStorage.setItem(CUSTOM_WP_STORAGE_KEY, compressed);
                 applySavedCustomWallpaper();
+                if (typeof extractAndApplyWallpaperTint === 'function') extractAndApplyWallpaperTint(compressed);
                 showToast('🖼️ Custom Wallpaper Applied!');
             } catch (err) {
                 var smaller = canvas.toDataURL('image/jpeg', 0.65);
@@ -1266,7 +1281,8 @@ function setCustomWpBlur(val, silent) {
 function setAppTheme(themeName) {
     if (!APP_THEMES.includes(themeName)) themeName = 'oled';
     settings.appTheme = themeName;
-    document.body.className = 'theme-' + themeName;
+    APP_THEMES.forEach(function(t) { document.body.classList.remove('theme-' + t); });
+    document.body.classList.add('theme-' + themeName);
     APP_THEMES.forEach(function(t) {
         var btn = document.getElementById('themeBtn_' + t);
         if (btn) btn.classList.toggle('active', t === themeName);
@@ -3243,6 +3259,7 @@ function updateMatchUI() {
     }
 
     document.getElementById('overText').textContent = oversStr;
+    if (typeof renderIosLiveActivityStack === 'function') renderIosLiveActivityStack();
     document.getElementById('maxOverText').textContent = maxOvers === 999 ? '∞' : maxOvers;
     var wktBadge = document.getElementById('wicketsOrTurnBadge');
     if (matchMode === 'ffa' && wktBadge) {
@@ -3264,16 +3281,12 @@ function updateMatchUI() {
         document.getElementById('reqRRText').textContent = remBalls > 0 ? ((needed / remBalls) * 6).toFixed(2) : '0.00';
         infoBox.style.display = 'block';
         infoBox.textContent = '🎯 TARGET: ' + targetToWin + ' • Need ' + needed + ' in ' + remBalls + ' balls';
-        renderLiveChaseEquationBox(needed, remBalls);
     } else {
         document.getElementById('rrLabel').textContent = 'PROJ';
         document.getElementById('reqRRText').textContent = maxOvers !== 999 ? Math.round((legalBalls > 0 ? (totalRuns / legalBalls) * 6 : 6) * maxOvers) : totalRuns;
         infoBox.style.display = 'none';
-        var eqBox = document.getElementById('liveChaseEquationBox');
-        if (eqBox) eqBox.style.display = 'none';
     }
     renderLiveMilestoneCountdown();
-    renderDesktopLiveMiniScorecard();
     var retBtn = document.getElementById('retireBatterBtn');
     if (retBtn) retBtn.style.display = (matchMode === 'team') ? 'inline-flex' : 'none';
 
@@ -3309,7 +3322,15 @@ function updateMatchUI() {
         nsRow.style.display = 'none'; lastManBadge.style.display = 'inline-block';
     }
 
-    document.getElementById('partnershipBadge').textContent = 'Stand: ' + partnershipRuns + '(' + partnershipBalls + ')';
+    var pBadgeEl = document.getElementById('partnershipBadge');
+    if (pBadgeEl) {
+        if (matchMode === 'team' && nonStriker !== -1 && battingTeam && battingTeam[nonStriker]) {
+            pBadgeEl.style.display = 'inline-block';
+            pBadgeEl.textContent = 'Stand: ' + partnershipRuns + '(' + partnershipBalls + ')';
+        } else {
+            pBadgeEl.style.display = 'none';
+        }
+    }
     var bw = bowlingTeam[curBowler];
     if (bw) {
         var bwCol = getReadableThemeColor(bw.theme || '#4285f4');
@@ -3703,7 +3724,7 @@ function computeInningsPartnerships(inn) {
 }
 
 function buildPartnershipsCardHTML(m) {
-    if (!m || m.mode === 'ffa') return '';
+    if (!m || m.mode === 'ffa' || m.mode === '1v1') return '';
     var p1 = computeInningsPartnerships(m.inn1Data);
     var p2 = computeInningsPartnerships(m.inn2Data);
     if (!p1.length && !p2.length) return '';
@@ -5418,7 +5439,6 @@ function pushLiveRoomUpdate(isPaused) {
             overs: formatOvers(legalBalls) + '/' + (maxOvers === 999 ? '∞' : maxOvers),
             crr: crr,
             targetInfo: targetInfo,
-            chaseEquation: (isSecondInnings && matchMode !== 'ffa' && maxOvers !== 999) ? computeLiveChaseEquationText(Math.max(0, targetToWin - totalRuns), Math.max(0, (isSuperOver ? 6 : maxOvers * 6) - legalBalls)) : '',
             winProbA: winProb.probA,
             winProbB: winProb.probB,
             winLabelA: winProb.labelA,
@@ -5527,7 +5547,6 @@ function openFullSpectatorScreen(code, strictMode) {
             '<div class="jumbo-score">' + (r.score || '0/0') + '</div>' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span style="font-size:13px;font-weight:900;color:var(--cyan)">OVERS: ' + (r.overs || '0.0') + '</span><span style="font-size:10px;font-weight:900;color:var(--emerald)">' + (r.targetInfo || '') + '</span></div>' +
             specWinBarHtml +
-            (r.chaseEquation ? ('<div class="chase-eq-strip" style="margin-top:8px"><span style="font-size:8px;color:var(--gold);letter-spacing:0.8px">LIVE CHASE EQUATION</span><span>' + r.chaseEquation + '</span></div>') : '') +
             '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.15);font-size:11px">' +
             '<div>🏏 <b>' + (r.striker || '-') + ' *</b></div>' +
             (r.nonStriker ? '<div style="margin-top:3px;opacity:0.85">🏃 ' + r.nonStriker + '</div>' : '') +
@@ -6316,7 +6335,7 @@ function startCricClashAdminMonitor() {
 /* ==========================================================================
    CRIC CLASH • AUTOMATIC ZERO-DATA-LOSS UPDATE MANAGER (v15.0)
    ========================================================================== */
-var APP_BUILD_VERSION = 'v26.3';
+var APP_BUILD_VERSION = 'v28.6';
 var swRegistrationRef = null;
 var swReloadInProgress = false;
 var pendingAppUpdateReload = false;
@@ -6625,15 +6644,31 @@ function evaluateBroadcastLowerThirdMilestones(eventType, batterObj, bowlerObj) 
     }
 
     if (eventType === 'run') {
-        var milestones = [25, 50, 75, 100, 150];
-        for (var i = milestones.length - 1; i >= 0; i--) {
-            var ms = milestones[i];
-            if (partnershipRuns >= ms && lastPartnershipAlerted < ms) {
-                lastPartnershipAlerted = ms;
-                var nsName = (nonStriker !== -1 && battingTeam[nonStriker]) ? (' & ' + battingTeam[nonStriker].name) : '';
-                var bName = batterObj ? batterObj.name : 'Batters';
-                triggerLowerThirdAlert('PARTNERSHIP MILESTONE', ms + ' RUN PARTNERSHIP!', bName + nsName + ' • ' + partnershipRuns + ' (' + partnershipBalls + 'b)', false);
-                return;
+        var isTruePartnership = (matchMode === 'team' && nonStriker !== -1 && battingTeam && battingTeam[nonStriker]);
+        if (isTruePartnership) {
+            var milestones = [25, 50, 75, 100, 150];
+            for (var i = milestones.length - 1; i >= 0; i--) {
+                var ms = milestones[i];
+                if (partnershipRuns >= ms && lastPartnershipAlerted < ms) {
+                    lastPartnershipAlerted = ms;
+                    var nsName = ' & ' + battingTeam[nonStriker].name;
+                    var bName = batterObj ? batterObj.name : 'Batters';
+                    var pDetail = bName + nsName + ' • ' + partnershipRuns + ' (' + partnershipBalls + 'b)';
+                    triggerLowerThirdAlert('PARTNERSHIP MILESTONE', ms + ' RUN PARTNERSHIP!', pDetail, false);
+                    return;
+                }
+            }
+        } else if (batterObj) {
+            var soloMilestones = [50, 100, 150, 200];
+            for (var s = soloMilestones.length - 1; s >= 0; s--) {
+                var sms = soloMilestones[s];
+                if (batterObj.runs >= sms && lastPartnershipAlerted < sms) {
+                    lastPartnershipAlerted = sms;
+                    var sTitle = sms === 50 ? 'HALF-CENTURY (50)!' : (sms === 100 ? 'SENSATIONAL CENTURY!' : (sms + ' RUN MILESTONE!'));
+                    var sDetail = batterObj.name + ' • ' + batterObj.runs + ' (' + batterObj.balls + 'b)';
+                    triggerLowerThirdAlert('SOLO MILESTONE', sTitle, sDetail, false);
+                    return;
+                }
             }
         }
     }
@@ -8640,7 +8675,7 @@ function confirmArchiveCurrentSeason() {
     }
     if (inp) inp.value = '';
     renderSeasonArchivePreviewList();
-    renderTrophiesTab('hof');
+    if (typeof renderRecordsBookTab === 'function') renderRecordsBookTab('hof');
     closeSeasonArchiveModal();
 }
 
@@ -8720,8 +8755,787 @@ function renderDesktopLiveMiniScorecard() {
 }
 
 
+
+/* ==========================================================================
+   V28.2 FULL iOS 27 LIQUID GLASS OS ENGINE
+   - Continuous Liquid Glass Slider (0-100%) + Reduce Transparency
+   - Adaptive Auto-Tint from Wallpaper + Edge-Extend Vignette Framing
+   - Match-Day Focus Mode (In Settings) + Dynamic Text Size (90-120%) + Bold Text
+   - Interactive Notification Center (Match Events & Milestones Stack)
+   - Interactive Live Activity Lock-Screen Stack (Home)
+   - Scroll-Reactive Collapsing Header + Edge Swipe-Back + Spatial Depth Parallax
+   - Long-Press Context Menu + iOS Share Sheet + Haptic Micro-Feedback
+   ========================================================================== */
+var iosPrefs = {
+    glassLevel: 55,
+    reduceTransparency: false,
+    adaptiveTint: true,
+    spatialTilt: true,
+    wpVignette: 35,
+    focusMode: false,
+    boldText: false
+};
+var iosNotifications = [];
+var iosUnreadNotifs = 0;
+
+function triggerIosHaptic(ms) {
+    try { if (navigator && navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {}
+}
+
+function loadIos27Prefs() {
+    try {
+        var raw = localStorage.getItem('cc_ios27_prefs_v281');
+        if (raw) iosPrefs = Object.assign(iosPrefs, JSON.parse(raw) || {});
+    } catch (e) {}
+    applyIos27PrefsToUI();
+}
+
+function saveIos27Prefs() {
+    safeLocalStorageSet('cc_ios27_prefs_v281', JSON.stringify(iosPrefs));
+}
+
+function applyIos27PrefsToUI() {
+    setIosLiquidGlassLevel(iosPrefs.glassLevel, true);
+    document.body.classList.toggle('ios-reduce-transparency', !!iosPrefs.reduceTransparency);
+    document.body.classList.toggle('ios-focus-mode', !!iosPrefs.focusMode);
+    document.body.classList.toggle('ios-bold-text', !!iosPrefs.boldText);
+    document.documentElement.style.setProperty('--ios-wp-vignette', ((iosPrefs.wpVignette || 35) / 100).toFixed(2));
+
+    var rt = document.getElementById('reduceTransToggle');
+    if (rt) rt.classList.toggle('on', !!iosPrefs.reduceTransparency);
+    var at = document.getElementById('adaptiveTintToggle');
+    if (at) at.classList.toggle('on', !!iosPrefs.adaptiveTint);
+    var st = document.getElementById('spatialTiltToggle');
+    if (st) st.classList.toggle('on', !!iosPrefs.spatialTilt);
+    var fm = document.getElementById('focusModeSettingsToggle');
+    if (fm) fm.classList.toggle('on', !!iosPrefs.focusMode);
+    var bt = document.getElementById('iosBoldTextToggle');
+    if (bt) bt.classList.toggle('on', !!iosPrefs.boldText);
+
+    var vf = document.getElementById('customWpFrameSlider');
+    if (vf) vf.value = iosPrefs.wpVignette || 35;
+    var vfl = document.getElementById('customWpFrameVal');
+    if (vfl) vfl.textContent = (iosPrefs.wpVignette || 35) + '%';
+}
+
+function setIosLiquidGlassLevel(val, silent) {
+    var v = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+    iosPrefs.glassLevel = v;
+    var f = v / 100;
+    var blurPx = Math.round(2 + f * 26);
+    var satPct = Math.round(105 + f * 115);
+    var bgAlpha = (0.20 + f * 0.66).toFixed(2);
+    var pearlAlpha = (0.42 + f * 0.52).toFixed(2);
+    var borderAlpha = (0.09 + f * 0.27).toFixed(2);
+    var specAlpha = (0.07 + f * 0.35).toFixed(2);
+
+    var root = document.documentElement.style;
+    root.setProperty('--ios-glass-blur', blurPx + 'px');
+    root.setProperty('--ios-glass-sat', satPct + '%');
+    root.setProperty('--ios-glass-bg-alpha', bgAlpha);
+    root.setProperty('--ios-glass-pearl-alpha', pearlAlpha);
+    root.setProperty('--ios-glass-border-alpha', borderAlpha);
+    root.setProperty('--ios-glass-specular-alpha', specAlpha);
+
+    var label = v < 30 ? 'CLEAR ' + v + '%' : (v < 72 ? 'FROSTED ' + v + '%' : 'TINTED ' + v + '%');
+    var b1 = document.getElementById('glassSliderBadge');
+    if (b1) b1.textContent = label;
+    var s1 = document.getElementById('iosGlassSlider');
+    if (s1 && parseInt(s1.value, 10) !== v) s1.value = v;
+    if (!silent) saveIos27Prefs();
+}
+
+function toggleIosBoldText() {
+    iosPrefs.boldText = !iosPrefs.boldText;
+    triggerIosHaptic(10);
+    saveIos27Prefs();
+    applyIos27PrefsToUI();
+    showToast(iosPrefs.boldText ? 'Aa Bold Text ON' : 'Aa Bold Text OFF');
+}
+
+function toggleReduceTransparency() {
+    iosPrefs.reduceTransparency = !iosPrefs.reduceTransparency;
+    triggerIosHaptic(12);
+    saveIos27Prefs();
+    applyIos27PrefsToUI();
+    showToast(iosPrefs.reduceTransparency ? '♿ Reduce Transparency ON' : '✨ Liquid Glass Restored');
+}
+
+function toggleAdaptiveAutoTint() {
+    iosPrefs.adaptiveTint = !iosPrefs.adaptiveTint;
+    triggerIosHaptic(10);
+    saveIos27Prefs();
+    applyIos27PrefsToUI();
+    if (iosPrefs.adaptiveTint) {
+        var wp = '';
+        try { wp = localStorage.getItem(CUSTOM_WP_STORAGE_KEY) || ''; } catch (e) {}
+        if (wp) {
+            extractAndApplyWallpaperTint(wp);
+            showToast('🎨 Adaptive Auto-Tint Applied!');
+        } else {
+            showToast('🎨 Adaptive Auto-Tint ON (Upload a wallpaper to tint)');
+        }
+    } else {
+        if (typeof setCustomAccentColor === 'function') setCustomAccentColor('', true);
+        showToast('🎨 Adaptive Auto-Tint OFF');
+    }
+}
+
+function toggleSpatialParallax() {
+    iosPrefs.spatialTilt = !iosPrefs.spatialTilt;
+    triggerIosHaptic(10);
+    saveIos27Prefs();
+    applyIos27PrefsToUI();
+}
+
+function setCustomWpVignette(val) {
+    iosPrefs.wpVignette = Math.max(0, Math.min(85, parseInt(val, 10) || 0));
+    document.documentElement.style.setProperty('--ios-wp-vignette', (iosPrefs.wpVignette / 100).toFixed(2));
+    var lbl = document.getElementById('customWpFrameVal');
+    if (lbl) lbl.textContent = iosPrefs.wpVignette + '%';
+    saveIos27Prefs();
+}
+
+function toggleIosFocusMode() {
+    iosPrefs.focusMode = !iosPrefs.focusMode;
+    triggerIosHaptic(14);
+    saveIos27Prefs();
+    applyIos27PrefsToUI();
+    showToast(iosPrefs.focusMode ? '🌙 Match-Day Focus Mode ON' : '☀️ Match-Day Focus Mode OFF');
+}
+
+/* --- Adaptive Auto-Tint from Uploaded Wallpaper --- */
+function extractAndApplyWallpaperTint(dataUrl) {
+    if (!iosPrefs.adaptiveTint || !dataUrl) return;
+    try {
+        var img = new Image();
+        img.onload = function() {
+            var c = document.createElement('canvas');
+            c.width = 28; c.height = 28;
+            var ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 28, 28);
+            var d = ctx.getImageData(0, 0, 28, 28).data;
+            var r = 0, g = 0, b = 0, n = 0;
+            var ar = 0, ag = 0, ab = 0, an = 0;
+            for (var i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 128) continue;
+                ar += d[i]; ag += d[i + 1]; ab += d[i + 2]; an++;
+                var maxC = Math.max(d[i], d[i + 1], d[i + 2]);
+                var minC = Math.min(d[i], d[i + 1], d[i + 2]);
+                if (maxC - minC > 18 && maxC > 45) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+            }
+            var fr = n > 0 ? (r / n) : (an > 0 ? ar / an : 245);
+            var fg = n > 0 ? (g / n) : (an > 0 ? ag / an : 197);
+            var fb = n > 0 ? (b / n) : (an > 0 ? ab / an : 66);
+            // Boost brightness so accent is always crisp on dark glass
+            var lum = 0.299 * fr + 0.587 * fg + 0.114 * fb;
+            var boost = lum < 120 ? (155 / Math.max(30, lum)) : 1.12;
+            var hr = Math.min(255, Math.max(50, Math.round(fr * boost))).toString(16).padStart(2, '0');
+            var hg = Math.min(255, Math.max(50, Math.round(fg * boost))).toString(16).padStart(2, '0');
+            var hb = Math.min(255, Math.max(50, Math.round(fb * boost))).toString(16).padStart(2, '0');
+            if (typeof setCustomAccentColor === 'function') setCustomAccentColor('#' + hr + hg + hb, true);
+        };
+        img.src = dataUrl;
+    } catch (e) {}
+}
+
+/* --- iOS 27 App Star Rating & User Feedback (Synced to Firebase admin_config/ratings) --- */
+var iosSelectedRatingStars = 5;
+var iosRatingSubmitting = false;
+
+function selectAppRatingStar(starNum) {
+    iosSelectedRatingStars = Math.max(1, Math.min(5, parseInt(starNum, 10) || 5));
+    triggerIosHaptic(10);
+    var btns = document.querySelectorAll('#iosRatingStarRow .ios-star-btn');
+    btns.forEach(function(b) {
+        var s = parseInt(b.getAttribute('data-star'), 10) || 0;
+        b.classList.toggle('active', s <= iosSelectedRatingStars);
+    });
+    var labels = { 1: '1 ★ POOR', 2: '2 ★ FAIR', 3: '3 ★ GOOD', 4: '4 ★ GREAT!', 5: '5 ★ AWESOME' };
+    var lbl = document.getElementById('iosRatingSelectedLbl');
+    if (lbl) lbl.textContent = labels[iosSelectedRatingStars] || (iosSelectedRatingStars + ' ★');
+}
+
+function submitAppRatingFeedback() {
+    if (iosRatingSubmitting) return;
+    var nameInp = document.getElementById('iosRatingNameInput');
+    var msgInp = document.getElementById('iosRatingMsgInput');
+    var btn = document.getElementById('iosRatingSubmitBtn');
+    var msg = (msgInp ? msgInp.value : '').trim();
+    var userName = (nameInp ? nameInp.value : '').trim();
+    var userEmail = '';
+
+    try {
+        if (typeof currentGoogleUser !== 'undefined' && currentGoogleUser) {
+            if (!userName && currentGoogleUser.displayName) userName = currentGoogleUser.displayName;
+            if (currentGoogleUser.email) userEmail = currentGoogleUser.email;
+        }
+    } catch (e) {}
+    if (!userName) userName = 'CRIC CLASH Player';
+
+    if (!msg) {
+        showToast('✍️ Please write a short feedback message!');
+        if (msgInp) msgInp.focus();
+        return;
+    }
+    if (typeof database === 'undefined' || !database) {
+        showToast('⚠️ Connect to the internet to submit your rating');
+        return;
+    }
+
+    iosRatingSubmitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Sending...'; }
+
+    database.ref('admin_config/ratings').push({
+        stars: iosSelectedRatingStars,
+        name: userName.slice(0, 45),
+        email: userEmail.slice(0, 80),
+        message: msg.slice(0, 320),
+        version: typeof APP_BUILD_VERSION !== 'undefined' ? APP_BUILD_VERSION : 'v28.4',
+        createdAt: Date.now()
+    }).then(function() {
+        iosRatingSubmitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⭐ Submit Rating & Feedback'; }
+        if (msgInp) msgInp.value = '';
+        triggerIosHaptic(18);
+        showToast('⭐ Thank you for your ' + iosSelectedRatingStars + '-star rating!');
+    }).catch(function(err) {
+        iosRatingSubmitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = '⭐ Submit Rating & Feedback'; }
+        showToast('❌ Could not send rating: ' + (err && err.message ? err.message : 'Network error'));
+    });
+}
+
+/* --- iOS 27 Official Admin Alerts Center (Synced via Firebase admin_config/alerts) --- */
+var iosAdminAlertsList = [];
+
+function initAdminAlertsListener() {
+    if (typeof database === 'undefined' || !database) return;
+    try {
+        database.ref('admin_config/alerts').on('value', function(snap) {
+            var val = snap.val();
+            var list = [];
+            if (val && typeof val === 'object') {
+                Object.keys(val).forEach(function(k) {
+                    var item = val[k];
+                    if (item && (item.title || item.message)) {
+                        list.push(Object.assign({ id: k }, item));
+                    }
+                });
+            }
+            list.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            iosAdminAlertsList = list;
+            updateIosNotifBadge();
+            var modal = document.getElementById('iosNotifCenterModal');
+            if (modal && modal.classList.contains('open')) renderIosNotifStack();
+        });
+    } catch (e) {}
+}
+
+function getLastSeenAdminAlertTs() {
+    try { return parseInt(localStorage.getItem('cc_admin_alerts_seen_ts') || '0', 10) || 0; } catch (e) { return 0; }
+}
+
+function markAdminAlertsSeen() {
+    var newest = iosAdminAlertsList.length ? (iosAdminAlertsList[0].createdAt || Date.now()) : Date.now();
+    safeLocalStorageSet('cc_admin_alerts_seen_ts', String(newest));
+    updateIosNotifBadge();
+}
+
+function updateIosNotifBadge() {
+    var seenTs = getLastSeenAdminAlertTs();
+    var unread = iosAdminAlertsList.filter(function(a) { return (a.createdAt || 0) > seenTs; }).length;
+    var b = document.getElementById('iosNotifBadge');
+    if (b) {
+        if (unread > 0) { b.textContent = String(Math.min(99, unread)); b.style.display = 'inline-flex'; }
+        else { b.style.display = 'none'; }
+    }
+    var cnt = document.getElementById('iosNotifCountPill');
+    if (cnt) cnt.textContent = iosAdminAlertsList.length + (iosAdminAlertsList.length === 1 ? ' ALERT' : ' ALERTS');
+}
+
+function openIosNotifCenter() {
+    triggerIosHaptic(12);
+    markAdminAlertsSeen();
+    renderIosNotifStack();
+    var m = document.getElementById('iosNotifCenterModal');
+    if (m) m.classList.add('open');
+}
+
+function closeIosNotifCenter() {
+    var m = document.getElementById('iosNotifCenterModal');
+    if (m) m.classList.remove('open');
+}
+
+function escapeAlertHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function formatAlertDate(ts) {
+    if (!ts) return 'Just now';
+    var d = new Date(ts);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' • ' +
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function renderIosNotifStack() {
+    var box = document.getElementById('iosNotifStackList');
+    if (!box) return;
+    var cnt = document.getElementById('iosNotifCountPill');
+    if (cnt) cnt.textContent = iosAdminAlertsList.length + (iosAdminAlertsList.length === 1 ? ' ALERT' : ' ALERTS');
+
+    if (!iosAdminAlertsList.length) {
+        box.innerHTML = '<div class="ios-notif-empty">🔔 No official alerts right now.<br><span style="font-size:10px;opacity:0.75">Announcements, updates &amp; events published by Admin will appear here in real time.</span></div>';
+        return;
+    }
+
+    var catStyles = {
+        urgent:     { bg: 'rgba(255,55,95,0.22)',  col: '#ff6987', icoBg: 'linear-gradient(135deg,#ff375f,#c81e45)', label: 'URGENT' },
+        update:     { bg: 'rgba(10,132,255,0.22)', col: '#60a5fa', icoBg: 'linear-gradient(135deg,#0a84ff,#0051d5)', label: 'UPDATE' },
+        tournament: { bg: 'rgba(245,197,66,0.22)', col: '#fde047', icoBg: 'linear-gradient(135deg,#f5c542,#c98a12)', label: 'TOURNAMENT' },
+        info:       { bg: 'rgba(52,199,89,0.20)',  col: '#4ade80', icoBg: 'linear-gradient(135deg,#34c759,#1f7a38)', label: 'NOTICE' }
+    };
+
+    box.innerHTML = iosAdminAlertsList.map(function(n) {
+        var st = catStyles[n.category] || catStyles.info;
+        var linkHtml = (n.link && /^https?:\/\//i.test(n.link))
+            ? ('<a href="' + escapeAlertHtml(n.link) + '" target="_blank" rel="noopener" class="ios-notif-link-btn">Open Link ↗</a>')
+            : '';
+        return '<div class="ios-notif-card">' +
+            '<div class="ios-notif-ico" style="background:' + st.icoBg + ';color:#fff">' + escapeAlertHtml(n.icon || '📣') + '</div>' +
+            '<div class="ios-notif-body">' +
+              '<span class="ios-notif-cat-pill" style="background:' + st.bg + ';color:' + st.col + '">' + st.label + '</span>' +
+              '<div class="ios-notif-top"><span class="ios-notif-title">' + escapeAlertHtml(n.title || 'Admin Alert') + '</span><span class="ios-notif-time">' + formatAlertDate(n.createdAt) + '</span></div>' +
+              '<div class="ios-notif-msg">' + escapeAlertHtml(n.message || '') + '</div>' +
+              linkHtml +
+            '</div>' +
+        '</div>';
+    }).join('');
+}
+
+/* --- iOS 27 Interactive Live Activity Lock-Screen Stack (Home) --- */
+function renderIosLiveActivityStack() {
+    var stack = document.getElementById('iosLiveActivityStack');
+    if (!stack) return;
+    var cards = [];
+
+    if (matchActive) {
+        var r = getTotalRuns(), lb = getLegalBallsCount(), ov = formatOvers(lb);
+        var tm = (matchMode === 'ffa') ? (battingTeam[cur] ? battingTeam[cur].name : 'FFA') : (isSecondInnings ? teamBName : teamAName);
+        cards.push(
+            '<div class="ios-la-card" onclick="showPage(\'match\')">' +
+              '<div style="min-width:0">' +
+                '<div class="ios-la-kicker"><span class="live-dot" style="background:#34c759;width:6px;height:6px"></span> LIVE ACTIVITY • IN PROGRESS</div>' +
+                '<div class="ios-la-title">' + tm + ' ' + r + '/' + wicketsDown + ' (' + ov + ' ov)</div>' +
+                '<div class="ios-la-sub">Tap to jump back into live scoring</div>' +
+              '</div>' +
+              '<button type="button" class="ios-la-cta">Resume</button>' +
+            '</div>'
+        );
+    }
+
+    if (typeof leagueData !== 'undefined' && leagueData && leagueData.active) {
+        cards.push(
+            '<div class="ios-la-card" onclick="showPage(\'league\')">' +
+              '<div style="min-width:0">' +
+                '<div class="ios-la-kicker" style="color:var(--gold)">🏆 ACTIVE TOURNAMENT</div>' +
+                '<div class="ios-la-title">' + (leagueData.name || 'CRIC CLASH League') + '</div>' +
+                '<div class="ios-la-sub">View standings, bracket &amp; NRR simulator</div>' +
+              '</div>' +
+              '<button type="button" class="ios-la-cta">Open</button>' +
+            '</div>'
+        );
+    }
+
+    if (cards.length) {
+        stack.innerHTML = cards.join('');
+        stack.style.display = 'flex';
+    } else {
+        stack.style.display = 'none';
+    }
+}
+
+/* --- iOS 27 Context Menu (Long-Press Quick Actions) --- */
+function openIosContextMenu(title, actions) {
+    triggerIosHaptic(18);
+    var hdr = document.getElementById('iosCtxHeader');
+    var box = document.getElementById('iosCtxActions');
+    var m = document.getElementById('iosContextMenuModal');
+    if (!box || !m) return;
+    if (hdr) hdr.textContent = title || 'Quick Actions';
+    box.innerHTML = '';
+    (actions || []).forEach(function(act) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ios-ctx-btn';
+        if (act.danger) btn.style.color = '#ff453a';
+        btn.innerHTML = '<span>' + act.label + '</span><span>' + (act.icon || '›') + '</span>';
+        btn.onclick = function() { closeIosContextMenu(); if (act.onClick) act.onClick(); };
+        box.appendChild(btn);
+    });
+    m.classList.add('open');
+}
+
+function closeIosContextMenu() {
+    var m = document.getElementById('iosContextMenuModal');
+    if (m) m.classList.remove('open');
+}
+
+/* --- iOS 27 Share Sheet & Instant Broadcast Card Preview --- */
+function getIosSharePayloadText() {
+    if (matchActive) {
+        var r = getTotalRuns(), lb = getLegalBallsCount(), ov = formatOvers(lb);
+        var tm = isSecondInnings ? teamBName : teamAName;
+        return '🏏 CRIC CLASH LIVE: ' + tm + ' ' + r + '/' + wicketsDown + ' (' + ov + ' ov)\nTrack live on CRIC CLASH!';
+    }
+    return '🏏 CRIC CLASH — Pro Cricket Scoring & Tournament Broadcast\nhttps://nimthakalakidu12-png.github.io/CricClash/';
+}
+
+function openIosShareSheet() {
+    triggerIosHaptic(12);
+    var tEl = document.getElementById('iosSharePreviewTitle');
+    var sEl = document.getElementById('iosSharePreviewSub');
+    if (matchActive) {
+        var r = getTotalRuns(), lb = getLegalBallsCount(), ov = formatOvers(lb);
+        var tm = isSecondInnings ? teamBName : teamAName;
+        if (tEl) tEl.textContent = tm + ' ' + r + '/' + wicketsDown + ' (' + ov + ' ov)';
+        if (sEl) sEl.textContent = (isSecondInnings ? ('Chasing ' + targetToWin) : '1st Innings Live') + ' • CRIC CLASH Broadcast';
+    } else {
+        if (tEl) tEl.textContent = 'CRIC CLASH • iOS 27 Edition';
+        if (sEl) sEl.textContent = 'Share app link, live match room, or tournament standings';
+    }
+    var m = document.getElementById('iosShareSheetModal');
+    if (m) m.classList.add('open');
+}
+
+function closeIosShareSheet() {
+    var m = document.getElementById('iosShareSheetModal');
+    if (m) m.classList.remove('open');
+}
+
+function copyIosShareSummary() {
+    var txt = getIosSharePayloadText();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function() { showToast('📋 Copied to clipboard!'); }).catch(function() {});
+    }
+    closeIosShareSheet();
+}
+
+function copyIosShareLinkOnly() {
+    var url = 'https://nimthakalakidu12-png.github.io/CricClash/';
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function() { showToast('🔗 Link copied!'); }).catch(function() {});
+    }
+}
+
+function shareIosToWhatsApp() {
+    window.open('https://wa.me/?text=' + encodeURIComponent(getIosSharePayloadText()), '_blank');
+    closeIosShareSheet();
+}
+
+function shareIosToTelegram() {
+    window.open('https://t.me/share/url?url=' + encodeURIComponent('https://nimthakalakidu12-png.github.io/CricClash/') + '&text=' + encodeURIComponent(getIosSharePayloadText()), '_blank');
+    closeIosShareSheet();
+}
+
+function shareIosNativeApi() {
+    if (navigator.share) {
+        navigator.share({ title: 'CRIC CLASH', text: getIosSharePayloadText() }).catch(function() {});
+    } else {
+        copyIosShareSummary();
+    }
+    closeIosShareSheet();
+}
+
+/* --- Scroll-Reactive Collapsing Header, Edge Swipe-Back & Spatial Depth Parallax --- */
+function initIos27GesturesAndMotion() {
+    var sx = 0, sy = 0, edgeActive = false;
+    document.addEventListener('touchstart', function(e) {
+        if (!e.touches || e.touches.length !== 1) return;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        edgeActive = (sx <= 26 && currentActivePageId !== 'home' && currentActivePageId !== 'match');
+    }, { passive: true });
+    document.addEventListener('touchend', function(e) {
+        if (!edgeActive || !e.changedTouches || !e.changedTouches.length) return;
+        var dx = e.changedTouches[0].clientX - sx;
+        var dy = Math.abs(e.changedTouches[0].clientY - sy);
+        edgeActive = false;
+        if (dx > 78 && dy < 55) {
+            triggerIosHaptic(10);
+            showPage('home');
+        }
+    }, { passive: true });
+
+    document.addEventListener('pointermove', function(e) {
+        if (!iosPrefs.spatialTilt || iosPrefs.reduceTransparency || document.body.classList.contains('amoled-saver')) return;
+        var card = e.target && e.target.closest ? e.target.closest('.flagship-masthead, #liveJumbotronBox') : null;
+        if (!card) return;
+        var r = card.getBoundingClientRect();
+        var px = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 4;
+        var py = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * -4;
+        card.classList.add('ios-tilt-active');
+        card.style.transform = 'perspective(900px) rotateX(' + py.toFixed(2) + 'deg) rotateY(' + px.toFixed(2) + 'deg)';
+    }, { passive: true });
+    document.addEventListener('pointerout', function(e) {
+        var card = e.target && e.target.closest ? e.target.closest('.ios-tilt-active') : null;
+        if (card) card.style.transform = '';
+    }, { passive: true });
+
+    var lpTimer = null;
+    document.addEventListener('pointerdown', function(e) {
+        var pRow = e.target && e.target.closest ? e.target.closest('#profileList > div') : null;
+        if (!pRow) return;
+        lpTimer = setTimeout(function() {
+            var nameEl = pRow.querySelector('b, strong, .player-name, div');
+            var pTitle = nameEl ? (nameEl.textContent || 'Player').trim().slice(0, 28) : 'Player';
+            openIosContextMenu(pTitle, [
+                { label: 'Share Summary', icon: '↗', onClick: function() { openIosShareSheet(); } },
+                { label: 'Notification Center', icon: '🔔', onClick: function() { openIosNotifCenter(); } },
+                { label: 'Go to Rankings', icon: '📊', onClick: function() { showPage('leader'); } }
+            ]);
+        }, 550);
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(function(evName) {
+        document.addEventListener(evName, function() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+    });
+}
+
+/* ==========================================================================
+   V28.6 — SEASON HALL OF FAME & ALL-TIME RECORDS BOOK ENGINE (100% REAL DATA)
+   ========================================================================== */
+var activeRecordsBookTab = 'records';
+
+function renderRecordsBookTab(tab) {
+    activeRecordsBookTab = tab || 'records';
+    ['records', 'hof', 'mvps'].forEach(function(k) {
+        var b = document.getElementById('btnRecTab_' + k);
+        if (b) b.classList.toggle('active', k === activeRecordsBookTab);
+    });
+    renderRecordsHeroSummary();
+    var box = document.getElementById('recordsBookContent');
+    if (!box) return;
+    if (activeRecordsBookTab === 'records') renderAllTimeGroundRecords(box);
+    else if (activeRecordsBookTab === 'hof') renderSeasonHallOfFame(box);
+    else renderMatchMvpHall(box);
+}
+
+function getRecordsArchivedSeasonsList() {
+    if (typeof archivedSeasons !== 'undefined' && Array.isArray(archivedSeasons) && archivedSeasons.length) {
+        return archivedSeasons;
+    }
+    try {
+        var raw = localStorage.getItem('cc_season_archive_v22');
+        var arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+}
+
+function renderRecordsHeroSummary() {
+    var strip = document.getElementById('recordsHeroSummary');
+    if (!strip) return;
+    var totalMatches = Math.max(typeof totalAllTimeMatches !== 'undefined' ? (Number(totalAllTimeMatches) || 0) : 0, (matchHistory || []).length);
+    var totalPlayers = (players || []).length;
+    var seasonsCount = getRecordsArchivedSeasonsList().length;
+    strip.innerHTML =
+        '<div class="ios-rec-kpi"><div class="ios-rec-kpi-val">' + totalMatches + '</div><div class="ios-rec-kpi-lbl">MATCHES</div></div>' +
+        '<div class="ios-rec-kpi"><div class="ios-rec-kpi-val" style="color:var(--cyan)">' + totalPlayers + '</div><div class="ios-rec-kpi-lbl">PLAYERS</div></div>' +
+        '<div class="ios-rec-kpi"><div class="ios-rec-kpi-val" style="color:#34c759">' + seasonsCount + '</div><div class="ios-rec-kpi-lbl">SEASONS</div></div>';
+}
+
+function renderAllTimeGroundRecords(box) {
+    var bestScore = { runs: 0, balls: 0, name: '-', meta: 'Play a match to set record' };
+    var bestBowl = { wkts: 0, runs: 999, name: '-', meta: 'Bowl a spell to set record' };
+    var highestTeam = { runs: 0, wkts: 0, name: '-', meta: 'No team totals yet' };
+
+    (matchHistory || []).forEach(function(m) {
+        if (!m) return;
+        [m.inn1Data, m.inn2Data].forEach(function(inn) {
+            if (!inn) return;
+            var tRuns = Number(inn.runs) || 0;
+            if (tRuns > highestTeam.runs) {
+                highestTeam = {
+                    runs: tRuns,
+                    wkts: Number(inn.wickets) || 0,
+                    name: inn.teamName || m.teamA || 'Team',
+                    meta: (m.date || 'Recent') + (inn.overs ? (' • ' + inn.overs + ' ov') : '')
+                };
+            }
+            var batArr = inn.batting || inn.batters || [];
+            batArr.forEach(function(b) {
+                if (!b) return;
+                var r = Number(b.runs) || 0;
+                var bl = Number(b.balls) || 0;
+                if (r > bestScore.runs || (r === bestScore.runs && r > 0 && bl > 0 && (bestScore.balls === 0 || bl < bestScore.balls))) {
+                    bestScore = {
+                        runs: r,
+                        balls: bl,
+                        name: b.name || 'Batter',
+                        meta: (m.date || 'Match') + ' • ' + (b.fours || 0) + '×4, ' + (b.sixes || 0) + '×6'
+                    };
+                }
+            });
+            var bowlArr = inn.bowling || inn.bowlers || [];
+            bowlArr.forEach(function(bw) {
+                if (!bw) return;
+                var w = Number(bw.wicketsTaken) || 0;
+                var rc = Number(bw.runsConceded) || 0;
+                if (w > bestBowl.wkts || (w === bestBowl.wkts && w > 0 && rc < bestBowl.runs)) {
+                    bestBowl = {
+                        wkts: w,
+                        runs: rc,
+                        name: bw.name || 'Bowler',
+                        meta: (m.date || 'Match') + ' • ' + formatOvers(bw.ballsBowled || 0) + ' ov'
+                    };
+                }
+            });
+        });
+    });
+
+    var mostRuns = { name: '-', val: 0, meta: 'Play matches to set record' };
+    var mostWkts = { name: '-', val: 0, meta: 'Play matches to set record' };
+    var mostSixes = { name: '-', val: 0, meta: 'Hit maximums to claim' };
+    var bestSr = { name: '-', val: 0, meta: 'Min 12 balls faced' };
+    var mostWins = { name: '-', val: 0, meta: 'Career match victories' };
+    var bestStreak = { name: '-', val: 0, meta: 'Longest win streak' };
+
+    (players || []).forEach(function(p) {
+        if (!p) return;
+        var c = p.career || p;
+        var r = Number(c.runs) || 0;
+        var w = Number(c.wickets) || 0;
+        var sx = Number(c.sixes) || 0;
+        var fr = Number(c.fours) || 0;
+        var b = Number(c.balls) || 0;
+        var wn = Number(c.wins) || 0;
+        var mt = Number(c.matches) || 0;
+        var hs = Number(c.best) || 0;
+        var st = Math.max(Number(c.maxStreak) || 0, Number(c.streak) || 0);
+
+        if (hs > bestScore.runs) {
+            bestScore = { runs: hs, balls: 0, name: p.name || 'Player', meta: 'Career High Score • ' + mt + ' matches' };
+        }
+        if (r > mostRuns.val) mostRuns = { name: p.name, val: r, meta: mt + ' matches • HS ' + hs };
+        if (w > mostWkts.val) mostWkts = { name: p.name, val: w, meta: mt + ' matches • ' + (c.fiveWicketHauls || 0) + '×5W' };
+        if (sx > mostSixes.val) mostSixes = { name: p.name, val: sx, meta: fr + ' fours • ' + r + ' career runs' };
+        if (b >= 12) {
+            var sr = (r / b) * 100;
+            if (sr > bestSr.val) bestSr = { name: p.name, val: sr, meta: r + ' runs in ' + b + ' balls' };
+        }
+        if (wn > mostWins.val) mostWins = { name: p.name, val: wn, meta: (mt ? Math.round((wn / mt) * 100) : 0) + '% win rate (' + mt + 'M)' };
+        if (st > bestStreak.val) bestStreak = { name: p.name, val: st, meta: 'Unbeaten consecutive wins' };
+    });
+
+    function recCard(badge, bg, col, ico, val, holder, meta, wide) {
+        return '<div class="ios-rec-card' + (wide ? ' ios-rec-card-wide' : '') + '">' +
+            '<div class="ios-rec-top"><span class="ios-rec-badge" style="background:' + bg + ';color:' + col + '">' + badge + '</span><span class="ios-rec-ico">' + ico + '</span></div>' +
+            '<div class="ios-rec-value">' + val + '</div>' +
+            '<div class="ios-rec-holder">' + escapeAlertHtml(holder) + '</div>' +
+            '<div class="ios-rec-meta">' + escapeAlertHtml(meta) + '</div>' +
+        '</div>';
+    }
+
+    var hsDisplay = bestScore.runs > 0 ? (bestScore.balls > 0 ? (bestScore.runs + ' (' + bestScore.balls + ')') : String(bestScore.runs)) : '—';
+
+    box.innerHTML = '<div class="ios-rec-grid">' +
+        recCard('HIGHEST SCORE', 'rgba(245,197,66,0.20)', '#f5c542', '🏏', hsDisplay, bestScore.name, bestScore.meta, false) +
+        recCard('BEST BOWLING', 'rgba(56,189,248,0.20)', '#38bdf8', '🎯', bestBowl.wkts > 0 ? (bestBowl.wkts + '/' + bestBowl.runs) : '—', bestBowl.name, bestBowl.meta, false) +
+        recCard('HIGHEST TEAM TOTAL', 'rgba(52,199,89,0.20)', '#34c759', '🔥', highestTeam.runs > 0 ? (highestTeam.runs + '/' + highestTeam.wkts) : '—', highestTeam.name, highestTeam.meta, true) +
+        recCard('RUN MACHINE', 'rgba(255,159,10,0.20)', '#ff9f0a', '👑', mostRuns.val > 0 ? (mostRuns.val + ' R') : '—', mostRuns.name, mostRuns.meta, false) +
+        recCard('WICKET KING', 'rgba(255,55,95,0.20)', '#ff375f', '⚡', mostWkts.val > 0 ? (mostWkts.val + ' W') : '—', mostWkts.name, mostWkts.meta, false) +
+        recCard('SIXES MACHINE', 'rgba(191,90,242,0.20)', '#bf5af2', '🚀', mostSixes.val > 0 ? (mostSixes.val + '×6s') : '—', mostSixes.name, mostSixes.meta, false) +
+        recCard('BEST STRIKE RATE', 'rgba(10,132,255,0.20)', '#60a5fa', '💨', bestSr.val > 0 ? bestSr.val.toFixed(1) : '—', bestSr.name, bestSr.meta, false) +
+        recCard('MOST VICTORIES', 'rgba(52,211,153,0.20)', '#34d399', '🏆', mostWins.val > 0 ? (mostWins.val + ' Wins') : '—', mostWins.name, mostWins.meta, false) +
+        recCard('LONGEST STREAK', 'rgba(244,63,94,0.20)', '#fb7185', '🔥', bestStreak.val > 0 ? (bestStreak.val + ' in a row') : '—', bestStreak.name, bestStreak.meta, false) +
+    '</div>';
+}
+
+function renderSeasonHallOfFame(box) {
+    var seasons = getRecordsArchivedSeasonsList();
+
+    if (!seasons.length) {
+        box.innerHTML = '<div class="ios-group-card ios-pad-card" style="text-align:center;padding:24px 16px">' +
+            '<div style="font-size:32px;margin-bottom:8px">🏛️</div>' +
+            '<div style="font-size:14px;font-weight:800;margin-bottom:4px">Season Hall of Fame is Empty</div>' +
+            '<div style="font-size:11px;color:var(--muted);margin-bottom:14px;line-height:1.4">Archive your current season to immortalize Season Champions, MVPs, Top Batters, and Top Bowlers here.</div>' +
+            '<button type="button" class="btn gold" style="padding:9px 18px;font-size:11px;border-radius:99px" onclick="openSeasonArchiveModal()">🏛️ Archive Current Season</button>' +
+        '</div>';
+        return;
+    }
+
+    box.innerHTML = seasons.map(function(s) {
+        var topBatStr = s.topBat || s.topBatter || '-';
+        var topBowlStr = s.topBowl || s.topBowler || '-';
+        var mCnt = s.matchesCount || s.totalMatches || 0;
+        return '<div class="ios-hof-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+              '<div style="min-width:0"><div style="font-size:8.5px;font-weight:900;letter-spacing:0.9px;color:var(--gold)">SEASON ARCHIVE • ' + mCnt + ' MATCHES</div><div style="font-size:15px;font-weight:900;margin-top:2px">' + escapeAlertHtml(s.name || 'Season') + '</div></div>' +
+              '<span class="badge gold" style="font-size:8px;flex-shrink:0">' + escapeAlertHtml(s.date || '') + '</span>' +
+            '</div>' +
+            '<div class="ios-hof-grid">' +
+              '<div class="ios-hof-pill"><div style="font-size:8px;color:var(--muted);font-weight:800">🏆 CHAMPION</div><div style="font-size:12px;font-weight:800;color:#34c759;margin-top:2px">' + escapeAlertHtml(s.champion || '-') + '</div></div>' +
+              '<div class="ios-hof-pill"><div style="font-size:8px;color:var(--muted);font-weight:800">👑 SEASON MVP</div><div style="font-size:12px;font-weight:800;color:var(--gold);margin-top:2px">' + escapeAlertHtml(s.mvp || '-') + '</div></div>' +
+              '<div class="ios-hof-pill"><div style="font-size:8px;color:var(--muted);font-weight:800">🏏 TOP BATTER</div><div style="font-size:12px;font-weight:800;margin-top:2px">' + escapeAlertHtml(topBatStr) + '</div></div>' +
+              '<div class="ios-hof-pill"><div style="font-size:8px;color:var(--muted);font-weight:800">🎯 TOP BOWLER</div><div style="font-size:12px;font-weight:800;color:var(--cyan);margin-top:2px">' + escapeAlertHtml(topBowlStr) + '</div></div>' +
+            '</div>' +
+        '</div>';
+    }).join('');
+}
+
+function renderMatchMvpHall(box) {
+    var mvpCounts = {};
+    var recentMvps = [];
+    (matchHistory || []).forEach(function(m) {
+        if (!m || !m.mvp) return;
+        var mvpName = (typeof m.mvp === 'object') ? (m.mvp.name || '') : String(m.mvp || '');
+        if (!mvpName || mvpName === '-') return;
+        mvpCounts[mvpName] = (mvpCounts[mvpName] || 0) + 1;
+        if (recentMvps.length < 10) {
+            var perfParts = [];
+            if (typeof m.mvp === 'object') {
+                if (m.mvp.runs) perfParts.push(m.mvp.runs + '(' + (m.mvp.balls || 0) + ')');
+                if (m.mvp.wkts) perfParts.push(m.mvp.wkts + 'W');
+            }
+            recentMvps.push({
+                mvp: mvpName,
+                perf: perfParts.join(' • '),
+                match: (m.teamA || 'A') + ' vs ' + (m.teamB || 'B'),
+                date: m.date || ''
+            });
+        }
+    });
+    var leaders = Object.keys(mvpCounts).map(function(k) { return { name: k, count: mvpCounts[k] }; }).sort(function(a, b) { return b.count - a.count; });
+
+    if (!leaders.length) {
+        box.innerHTML = '<div class="ios-group-card ios-pad-card" style="text-align:center;padding:24px 16px;color:var(--muted);font-size:11.5px">🌟 Complete matches to crown Match MVPs here.</div>';
+        return;
+    }
+
+    var topHtml = '<div class="ios-group-card ios-inset-list" style="margin-bottom:12px">' + leaders.slice(0, 6).map(function(l, idx) {
+        return '<div class="ios-row">' +
+            '<div class="ios-row-ico" style="background:' + (idx === 0 ? 'linear-gradient(135deg,#f5c542,#c98a12)' : 'rgba(128,128,140,0.22)') + ';color:' + (idx === 0 ? '#0b0d14' : 'var(--text)') + ';font-weight:900;font-size:12px">#' + (idx + 1) + '</div>' +
+            '<div class="ios-row-main"><div class="ios-row-title">' + escapeAlertHtml(l.name) + '</div><div class="ios-row-sub">Man of the Match Awards</div></div>' +
+            '<span class="badge gold" style="font-size:9px">' + l.count + ' ★</span>' +
+        '</div>';
+    }).join('') + '</div>';
+
+    var recHtml = '<div class="ios-group-label" style="padding-top:4px">RECENT MATCH MVPs</div><div class="ios-group-card ios-inset-list">' + recentMvps.map(function(r) {
+        return '<div class="ios-row">' +
+            '<div class="ios-row-ico" style="background:linear-gradient(135deg,#5e5ce6,#3634a3)">🌟</div>' +
+            '<div class="ios-row-main"><div class="ios-row-title">' + escapeAlertHtml(r.mvp) + (r.perf ? (' <span style="color:var(--gold);font-size:10.5px">• ' + escapeAlertHtml(r.perf) + '</span>') : '') + '</div><div class="ios-row-sub">' + escapeAlertHtml(r.match) + '</div></div>' +
+            '<span style="font-size:9.5px;color:var(--muted);font-weight:700;flex-shrink:0">' + escapeAlertHtml(r.date) + '</span>' +
+        '</div>';
+    }).join('') + '</div>';
+
+    box.innerHTML = topHtml + recHtml;
+}
+
 window.addEventListener('DOMContentLoaded', function() {
     loadPersistentData();
+    loadIos27Prefs();
+    initIos27GesturesAndMotion();
+    initAdminAlertsListener();
+    setTimeout(renderIosLiveActivityStack, 350);
     setAppTheme(settings.appTheme || 'oled');
     ['voice', 'sfx', 'autoSave'].forEach(function(k) {
         var el = document.getElementById(k + 'Toggle');
